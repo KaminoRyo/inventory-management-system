@@ -96,7 +96,7 @@ data/
 - テーブルを作るロールとアプリが接続するロールを分けるのは、RLSを足すとき（設計 4.6節）。最初は Neon が用意するロールのままでよい
 - 実際のデータを入れたDBで試さない。試すときは、Neon のブランチ（DBの複製）や別のDBを `DATABASE_URL` で指定する
 
-## 3. Prisma の設定（済。テーブルの定義とマイグレーションはこれから）
+## 3. Prisma の設定（済）
 
 Neon の公式の Prisma 手順（https://neon.com/docs/guides/prisma ）に沿う。
 

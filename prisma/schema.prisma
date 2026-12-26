@@ -6,3 +6,178 @@ generator client {
 datasource db {
   provider = "postgresql"
 }
+
+// 設計の正本は docs/design.md の4章。
+// - 分からない項目は空（NULL）にする。0は「本当に0」
+// - 外部キーに持ち主の列を含め、別のユーザーの行を参照できなくする
+// - 計算で求められる値は列に持たない
+
+enum UnitKind {
+  /// 通常の個体
+  normal
+  /// 仮の行。セットの中身を登録しきるまで、残りの原価を受ける
+  uninspected
+  /// 仮の行。個別には管理しない物の原価を受ける
+  unmanaged
+
+  @@map("unit_kind")
+}
+
+model User {
+  id   Int    @id @default(autoincrement())
+  name String
+
+  categories  Category[]
+  skus        Sku[]
+  units       Unit[]
+  dealMethods DealMethod[]
+  shippings   Shipping[]
+  orders      Order[]
+  orderItems  OrderItem[]
+
+  @@map("users")
+}
+
+/// 分類。品目の大まかな分け方
+model Category {
+  id      Int    @id @default(autoincrement())
+  ownerId Int    @map("owner_id")
+  name    String
+
+  owner User  @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  skus  Sku[]
+
+  @@unique([ownerId, id])
+  @@map("categories")
+}
+
+/// 品目。同じ物として量産された物の型
+model Sku {
+  id         Int      @id @default(autoincrement())
+  ownerId    Int      @map("owner_id")
+  categoryId Int?     @map("category_id")
+  name       String
+  maker      String?
+  /// 先頭の0を落とさないよう文字列で持つ
+  jan        String?
+  /// 寸法（cm）と重量（g）は梱包の値。空は「測っていない」
+  width      Decimal? @db.Decimal
+  depth      Decimal? @db.Decimal
+  height     Decimal? @db.Decimal
+  weight     Decimal? @db.Decimal
+
+  owner    User      @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  category Category? @relation(fields: [ownerId, categoryId], references: [ownerId, id], onDelete: Restrict, onUpdate: Restrict)
+  units    Unit[]
+
+  @@unique([ownerId, id])
+  @@index([ownerId, categoryId])
+  @@index([ownerId, jan])
+  @@map("skus")
+}
+
+/// 個体。手元に来た物理的な1個。親を持てば、親をばらして出てきた物
+model Unit {
+  id                            Int      @id @default(autoincrement())
+  ownerId                       Int      @map("owner_id")
+  skuId                         Int?     @map("sku_id")
+  parentUnitId                  Int?     @map("parent_unit_id")
+  /// normal 以外は仮の行。原価の取り分だけを受け、在庫には数えない
+  kind                          UnitKind @default(normal)
+  /// 1〜5。5が最も良い
+  statusRank                    Int?     @map("status_rank")
+  statusComment                 String?  @map("status_comment")
+  canSell                       Boolean? @map("can_sell")
+  /// 管理用の物理ラベルを貼ったか
+  isLabeled                     Boolean? @map("is_labeled")
+  /// 購入額（子なら親の原価）の割り振りの比率。合計で割って使う
+  purchaseCostDistributionRatio Decimal? @map("purchase_cost_distribution_ratio") @db.Decimal
+  memo                          String?
+
+  owner      User        @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  sku        Sku?        @relation(fields: [ownerId, skuId], references: [ownerId, id], onDelete: Restrict, onUpdate: Restrict)
+  parent     Unit?       @relation("UnitTree", fields: [ownerId, parentUnitId], references: [ownerId, id], onDelete: Restrict, onUpdate: Restrict)
+  children   Unit[]      @relation("UnitTree")
+  orderItems OrderItem[]
+
+  @@unique([ownerId, id])
+  @@index([ownerId, skuId])
+  @@index([ownerId, parentUnitId])
+  @@map("units")
+}
+
+/// 取引方法（購入先・販売先）
+model DealMethod {
+  id      Int    @id @default(autoincrement())
+  ownerId Int    @map("owner_id")
+  name    String
+
+  owner  User    @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  orders Order[]
+
+  @@unique([ownerId, id])
+  @@map("deal_methods")
+}
+
+/// 配送1件ごとの送料
+model Shipping {
+  id      Int     @id @default(autoincrement())
+  ownerId Int     @map("owner_id")
+  /// 円
+  price   Int?
+  memo    String?
+
+  owner  User    @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  orders Order[]
+
+  @@unique([ownerId, id])
+  @@map("shippings")
+}
+
+/// 取引。購入と販売を同じ表で持つ
+model Order {
+  id                           Int       @id @default(autoincrement())
+  ownerId                      Int       @map("owner_id")
+  isPurchase                   Boolean   @map("is_purchase")
+  shippingId                   Int?      @map("shipping_id")
+  dealMethodId                 Int?      @map("deal_method_id")
+  title                        String?
+  /// 円。まとめ買いを等分した取引に端数がある
+  price                        Decimal?  @db.Decimal
+  /// 実際に引かれた手数料（円）。購入は0
+  fee                          Int?
+  /// 送料の割り振りの比率。同じ配送の合計で割って使う
+  shippingFeeDistributionRatio Decimal?  @map("shipping_fee_distribution_ratio") @db.Decimal
+  /// 外部サイト側の注文番号。まとめ買いの分割で重複するので一意にしない
+  externalOrderNumber          String?   @map("external_order_number")
+  memo                         String?
+  /// 取引の日時。行を作った日時ではないので、既定値を付けない
+  createdAt                    DateTime? @map("created_at") @db.Timestamptz(3)
+
+  owner      User        @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  shipping   Shipping?   @relation(fields: [ownerId, shippingId], references: [ownerId, id], onDelete: Restrict, onUpdate: Restrict)
+  dealMethod DealMethod? @relation(fields: [ownerId, dealMethodId], references: [ownerId, id], onDelete: Restrict, onUpdate: Restrict)
+  orderItems OrderItem[]
+
+  @@unique([ownerId, id])
+  @@index([ownerId, shippingId])
+  @@index([ownerId, dealMethodId])
+  @@index([ownerId, createdAt])
+  @@map("orders")
+}
+
+/// 取引と個体の対応
+model OrderItem {
+  id      Int @id @default(autoincrement())
+  ownerId Int @map("owner_id")
+  orderId Int @map("order_id")
+  unitId  Int @map("unit_id")
+
+  owner User  @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  order Order @relation(fields: [ownerId, orderId], references: [ownerId, id], onDelete: Restrict, onUpdate: Restrict)
+  unit  Unit  @relation(fields: [ownerId, unitId], references: [ownerId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([ownerId, orderId])
+  @@index([ownerId, unitId])
+  @@map("order_items")
+}
