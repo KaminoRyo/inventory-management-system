@@ -12,6 +12,7 @@
     "dev:server": "node --watch --env-file-if-exists=.env --import tsx src/server/main.ts",
     "dev:web": "vite",
     "build": "vite build",
+    "backup": "node scripts/backup.mjs",
     "test": "node scripts/run-vitest.mjs",
     "typecheck": "tsc && tsc -p src/web",
     "check:structure": "kaachan src/server"

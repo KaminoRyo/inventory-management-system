@@ -172,4 +172,7 @@ export const prisma = new PrismaClient({ adapter: new PrismaNeon({ connectionStr
 ## 6. ここまで終わったら
 
 - 設計 8章の「まだ決めていないこと」のうち、ログインの方式とデモ用のダミーのデータは、公開する前に決める
-- 実際のデータのバックアップの方法（設計 3.3節）は、取り込みを始める前に決める
+- 実際のデータのバックアップ（設計 3.3節）は、Docker Desktop を起動して `npm run backup` を流す
+  - `data/backup/` に `.dump` ファイルができる（コミットしない）。環境変数 `BACKUP_DIR` で保存先を変えられる
+  - できたファイルを Google Drive に上げる
+  - 戻すときは `pg_restore --clean --if-exists --no-owner --no-acl` を使う。今あるデータを置き換えるので、先に別のDBで試す
