@@ -1,0 +1,10 @@
+node_modules/
+dist/
+generated/
+.env
+.env.*
+!.env.example
+# 実際の取引・予約・ブックマークのデータ。公開しない
+data/
+*.dump
+*.sql.gz

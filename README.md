@@ -1,35 +1,29 @@
 # inventory-management-system
 
-個人向け物品管理システム
+フィギュアなどのヲタグッズの、購入・所持・販売の記録と、気になる商品の管理を1つにまとめるWebシステム。
 
-# 制作の背景
+> 現在は設計が済んだ段階で、実装はこれから始める。
 
-1. ビジネス化(~~転売~~)を視野にヲタクグッズを集めすぎており、推定 2000 点以上ある
-2. 暫定的に Google Spread Sheet 上で管理しているが、不便になってきたし発展に限界があるので、データを RDB に移行して管理画面経由で操作したい。
+## 機能（予定）
 
-# Todo
+| 機能 | 内容 |
+|---|---|
+| ヲタグッズ管理 | 購入・所持・販売の記録。原価と売却益、いま手元にあるか |
+| 購入補助 | 気になる商品の登録、各サイトの価格の確認と最安値の比較 |
 
-1. RDB 設計
-2. Google Spread Sheet から RDB への移行
-3. 開発環境整備(Docker)
+## 背景
 
-# 技術要件
+- 1,500点を超えるグッズをGoogleスプレッドシートで管理してきたが、限界があるためRDBへ移行する
+- 気になる商品のリンクが約300件たまり、見返せなくなっている
 
-某所の技術スタックの素振りを兼ねているためそちらを採用する。
+## 技術（予定）
 
-- Laravel
-- Blade
-- vue.js(ver2)
+- サーバー: Node.js（TypeScript）、Hono、Prisma
+- 画面: Vite、React
+- DB: Neon（PostgreSQL）
+- 配置先: Fly.io
 
-ただし DB は下記の SaaS に合わせざるをえない。
+## 資料
 
-# 本番環境選定
-
-なんといってもホビーなので無料で運用したい。
-DB に関しては SaaS 使うかも
-
-- [supabase(postgreSQL)](https://supabase.com/)
-- [neon(postgreSQL)](https://neon.tech/)
-- [turso(SQLite)](https://turso.tech/)
-- [CockroachDB](https://www.cockroachlabs.com/lp/serverless/)
-- [AWS RDS(MySQL)](https://aws.amazon.com/jp/rds/)
+- [設計](docs/design.md)
+- [実装環境の準備手順](docs/setup.md)
