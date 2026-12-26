@@ -11,7 +11,7 @@
 - Fly.io のアカウント: 作成済みのものを使う
 - Neon のアカウント: 手順2で新しく作る
 - スプレッドシート「ヲタグッズ管理」を開けること（手順5）
-- Kaachan（npm の `@u83ism/kaachan`）を入れられること。`npm view @u83ism/kaachan version` で版が表示されるか確かめる。表示されなければ、Kaachan を除いて進める
+- Kaachan（npm の `kaachan`）を入れられること。`npm view kaachan version` で版が表示されるか確かめる。表示されなければ、Kaachan を除いて進める
 
 ## 1. リポジトリの立ち上げ
 
@@ -43,11 +43,13 @@ data/
 - `data/` は手順5のスプレッドシートのCSVの置き場所。作者の実際の取引データなのでコミットしない
 - 接続情報は `.env`（または `.env.local`）に書く。どんな変数が要るかは、値を空にした `.env.example` に書いてコミットする
 
-### 1.4 依存を入れる
+### 1.4 依存を入れる（済）
 
 - `npm init -y` の後、`package.json` に `"type": "module"` を足す
 - 依存は**1回のコマンドでまとめて入れる**。何回かに分けて入れると、npm の既知の不具合で rolldown（Vite・Vitest が使う）の Windows 用の部品がロックファイルから落ちる（設計 7章）。落ちたら node_modules とロックファイルを消して入れ直す
-- 版は最新を入れる。入れるもの（2026-12-19時点で想定しているもの）
+- 版は最新を入れる。入れたものは次の表のとおり
+- 例外として、`prisma` は `@prisma/client`・`@prisma/adapter-neon` と同じ 7.10.1 に揃える。2026-12-26時点の `prisma` の最新は 8.0.1 だが、残りの2つは 7.10.1 が最新で、8.0.1 は Node.js 22.18 以降も要る
+- `npm audit` は、Prisma のコマンドが中で使う `effect`・`mysql2`（high）と、Kaachan が中で使う `minimatch`（moderate）を報告する。前者を直すには Prisma 6 に戻すしかなく、後者は直した版が無いので、そのままにする（2026-12-26時点）
 
 | 用途 | パッケージ |
 |---|---|
@@ -55,17 +57,20 @@ data/
 | DB | `prisma`（開発用）、`@prisma/client`、`@prisma/adapter-neon`、`dotenv` |
 | 画面 | `vite`、`react`、`react-dom`、`@vitejs/plugin-react`、`@types/react`、`@types/react-dom` |
 | 言語・テスト | `typescript`、`tsx`、`vitest`、`@types/node` |
-| 構造の検査 | `@u83ism/kaachan`（開発用） |
+| 構造の検査 | `kaachan`（開発用） |
 
-### 1.5 Slime Architecture の規則を入れる
+### 1.5 Slime Architecture の規則を入れる（済）
 
 - `src/server/` と `src/web/` を作る（設計 3.1節）
-- `npx kaachan export:rules --target claude` で、Slime Architecture の AI向けの規則を CLAUDE.md に書き出す。Lv は検出されたものになる。Lv7 から始めるが、まだ `shared/`・`orchestrate/` が無いので、どのLvとも判定されない可能性がある（設計 7章）。そのときは書き出す Lv を指定できるか、`npx kaachan --help` で確かめる
+- Slime Architecture の AI向けの規則（Lv7）を CLAUDE.md に入れる
+  - `npx kaachan export:rules` は使わない。Lv を指定できず、どのLvとも判定されない今の構成ではエラーになる。CLAUDE.md 全体の上書きもする
+  - 代わりに、Kaachan と一緒に入る `node_modules/@u83ism/architecture-rules/rules/_content/lv7.md` を、CLAUDE.md の末尾に写す。規則の版を上げたら写し直す
+- 構造の検査は `npm run check:structure` で流す。Lv が判定されるまでは、ファイルの行数とフォルダのファイル数だけが検査される
 - CLAUDE.md に、次の2点を書き足す
   - 設計の正本は `docs/design.md`
   - テストは npm のスクリプト経由で流す（次の項目）
 
-### 1.6 TypeScript とテストの設定
+### 1.6 TypeScript とテストの設定（済）
 
 - `tsconfig.json` は `strict` と `exactOptionalPropertyTypes` を有効にする
 - Vitest は、`vite.config.ts`（root を `src/web` にしたもの）を読まないよう、`vitest.config.ts` を別に置く

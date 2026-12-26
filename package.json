@@ -1,0 +1,39 @@
+{
+  "name": "inventory-management-system",
+  "version": "0.1.0",
+  "private": true,
+  "description": "ヲタグッズの購入・所持・販売の記録と、気になる商品の管理を1つにまとめるWebシステム",
+  "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "dev:server": "node --watch --import tsx src/server/main.ts",
+    "dev:web": "vite",
+    "build": "vite build",
+    "test": "node scripts/run-vitest.mjs",
+    "typecheck": "tsc && tsc -p src/web",
+    "check:structure": "kaachan src/server"
+  },
+  "dependencies": {
+    "@hono/node-server": "^2.2.0",
+    "@prisma/adapter-neon": "^7.10.1",
+    "@prisma/client": "^7.10.1",
+    "dotenv": "^18.0.10",
+    "hono": "^5.0.6",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "kaachan": "^0.1.0",
+    "prisma": "^7.10.1",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}
