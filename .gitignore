@@ -8,3 +8,4 @@ generated/
 data/
 *.dump
 *.sql.gz
+.neon
