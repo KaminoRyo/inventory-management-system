@@ -13,6 +13,7 @@
     "dev:web": "vite",
     "build": "vite build",
     "backup": "node scripts/backup.mjs",
+    "import": "tsx scripts/import-spreadsheet/main.ts",
     "test": "node scripts/run-vitest.mjs",
     "typecheck": "tsc && tsc -p src/web",
     "check:structure": "kaachan src/server"
@@ -30,10 +31,13 @@
   },
   "devDependencies": {
     "@types/node": "^22.20.8",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.4.0",
+    "exceljs": "^4.4.0",
     "kaachan": "^0.1.0",
+    "pg": "^8.23.1",
     "prisma": "^7.10.1",
     "tsx": "^4.23.16",
     "typescript": "^7.1.2",

@@ -15,6 +15,9 @@ config({ path: [path.join(root, '.env.local'), path.join(root, '.env')], quiet: 
 if (!process.env.DATABASE_URL_UNPOOLED) throw new Error('DATABASE_URL_UNPOOLED が設定されていない')
 
 const dir = process.env.BACKUP_DIR ?? path.join(root, 'data', 'backup')
+// 本番の表と、取り込み時点のスプレッドシートの写し（取り込む前は無い）
+const SCHEMAS = ['public', 'spreadsheet']
+const schemaList = SCHEMAS.map((s) => `'${s}'`).join(', ')
 const container = `inventory-backup-${process.pid}`
 
 const docker = (args, input) => {
@@ -46,12 +49,12 @@ const psql = (target, sql) =>
 
 /** 表ごとの件数と中身の要約値、採番の位置 */
 const fingerprint = (target) => {
-  const tables = psql(target, `select tablename from pg_tables where schemaname = 'public' order by tablename collate "C"`)
+  const tables = psql(target, `select schemaname || '.' || tablename from pg_tables where schemaname in (${schemaList}) order by (schemaname || '.' || tablename) collate "C"`)
   const lines = tables.split('\n').filter(Boolean).map((t) => {
-    const name = `public."${t.replaceAll('"', '""')}"`
-    return `select '${t.replaceAll("'", "''")}', count(*), md5(coalesce(string_agg(t::text, E'\\n' order by t::text collate "C"), '')) from ${name} t;`
+    const name = t.split('.').map((part) => `"${part}"`).join('.')
+    return `select '${t}', count(*), md5(coalesce(string_agg(t::text, E'\\n' order by t::text collate "C"), '')) from ${name} t;`
   })
-  lines.push(`select 'seq:' || sequencename, coalesce(last_value, 0), '' from pg_sequences where schemaname = 'public' order by sequencename collate "C";`)
+  lines.push(`select 'seq:' || sequencename, coalesce(last_value, 0), '' from pg_sequences where schemaname in (${schemaList}) order by sequencename collate "C";`)
   return psql(target, lines.join('\n')).split('\n').filter(Boolean)
 }
 
@@ -67,7 +70,7 @@ try {
 
   const before = fingerprint(SOURCE)
   if (!before.some((l) => !l.startsWith('seq:'))) throw new Error('元の DB に表が無い')
-  await dockerStream(sh(`pg_dump ${SOURCE} --format=custom --schema=public --no-owner --no-acl`), { to: partial })
+  await dockerStream(sh(`pg_dump ${SOURCE} --format=custom ${SCHEMAS.map((s) => `--schema=${s}`).join(' ')} --no-owner --no-acl`), { to: partial })
   const after = fingerprint(SOURCE)
   if (before.join('\n') !== after.join('\n')) throw new Error('書き出しの間に元のデータが変わった。もう一度流す')
 

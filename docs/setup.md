@@ -40,7 +40,7 @@ data/
 *.sql.gz
 ```
 
-- `data/` は手順5のスプレッドシートのCSVの置き場所。作者の実際の取引データなのでコミットしない
+- `data/` は手順5のスプレッドシートの書き出しの置き場所。作者の実際の取引データなのでコミットしない
 - 接続情報は `.env`（または `.env.local`）に書く。どんな変数が要るかは、値を空にした `.env.example` に書いてコミットする
 
 ### 1.4 依存を入れる（済）
@@ -158,10 +158,11 @@ export const prisma = new PrismaClient({ adapter: new PrismaNeon({ connectionStr
 ## 5. スプレッドシートの書き出し（手作業）
 
 1. スプレッドシート「ヲタグッズ管理」を開く
-2. シートごとに「ファイル」→「ダウンロード」→「カンマ区切り形式（.csv）」で書き出す。対象は8シート: `items`、`item_types`、`orders`、`order_item`、`shippings`、`deal_methods`、`order_id_other_platform_order_id`、`sale`
-3. 書き出したCSVを、リポジトリの `data/` に置く。**コミットしない**（1.3節の .gitignore で除外済みか、`git status` で確かめる）
+2. 「ファイル」→「ダウンロード」→「Microsoft Excel（.xlsx）」で書き出す。使うのは8シート: `items`、`item_types`、`orders`、`order_item`、`shippings`、`deal_methods`、`order_id_other_platform_order_id`、`sale`
+3. 書き出したファイルを、`data/ヲタグッズ管理.xlsx` として置く。**コミットしない**（1.3節の .gitignore で除外済みか、`git status` で確かめる）
 
-- CSVには数式の結果の値が入る。設計 4.2節の「落とす列」は取り込んだ後に使わないが、取り込み時点の表（設計 5.2節の手順1）にはそのまま残す
+- 取り込みは `npm run import -- --owner <持ち主の名前>` で試す。最後に取り消すので、何も残らない。確定するときは `--commit` を付ける。空のDBにだけ、一度だけ流せる
+- 数式の列は、結果の値を取り込む。設計 4.2節の「落とす列」は取り込んだ後に使わないが、取り込み時点の表（設計 5.2節の手順1）にはそのまま残す
 - 取り込みの手順と検査は、設計 5章に沿ってAIと進める
 
 あわせて、購入補助の取り込み元も `data/` に置く（どちらもコミットしない）
