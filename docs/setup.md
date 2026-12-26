@@ -77,7 +77,9 @@ data/
 - Windows の VS Code の Claude Code から流すと、カレントディレクトリのドライブ文字が小文字（`c:`）になり、Vitest が起動に失敗する。`npm test` から呼ぶ小さな起動スクリプトを書き、ドライブ文字を大文字に直してから Vitest を起動する。テストは必ず `npm test` 経由で流す
 - 開発用のサーバーは `node --watch --import tsx` で起動する（設計 7章）
 
-## 2. Neon の準備（手作業）
+## 2. Neon の準備（済）
+
+> 2026-12-26に、Neon のコマンド（`neon`）でこのリポジトリをプロジェクトにつないだ。接続文字列は `neon env pull --file .env --env DATABASE_URL --env DATABASE_URL_UNPOOLED` で `.env` に書ける。以下は管理画面で行う場合の手順。
 
 1. Neon のアカウントを新しく作る（無料プラン。カード不要）
 2. プロジェクトを作る
@@ -94,7 +96,7 @@ data/
 - テーブルを作るロールとアプリが接続するロールを分けるのは、RLSを足すとき（設計 4.6節）。最初は Neon が用意するロールのままでよい
 - 実際のデータを入れたDBで試さない。試すときは、Neon のブランチ（DBの複製）や別のDBを `DATABASE_URL` で指定する
 
-## 3. Prisma の設定
+## 3. Prisma の設定（済。テーブルの定義とマイグレーションはこれから）
 
 Neon の公式の Prisma 手順（https://neon.com/docs/guides/prisma ）に沿う。
 
@@ -104,7 +106,7 @@ Neon の公式の Prisma 手順（https://neon.com/docs/guides/prisma ）に沿�
 import { config } from 'dotenv'
 import { defineConfig, env } from 'prisma/config'
 
-config({ path: ['.env.local', '.env'] })
+config({ path: ['.env.local', '.env'], quiet: true })
 
 export default defineConfig({
   schema: 'prisma/schema.prisma',
@@ -115,18 +117,21 @@ export default defineConfig({
 ```
 
 - `prisma/schema.prisma` の `datasource` は `provider = "postgresql"` だけにし、URLは書かない（Prisma 7 は設定ファイルから読む）。`generator` は `provider = "prisma-client"` で、出力先を `generated/prisma` にする
-- アプリは、プール経由の接続とアダプターで Prisma Client を作る
+- アプリは、プール経由の接続とアダプターで Prisma Client を作る（`src/server/fw/prisma.ts`）
 
 ```ts
 import { PrismaNeon } from '@prisma/adapter-neon'
-import { PrismaClient } from '../generated/prisma/client'
+import { PrismaClient } from '../../../generated/prisma/client'
 
-const adapter = new PrismaNeon({ connectionString: process.env.DATABASE_URL! })
-export const prisma = new PrismaClient({ adapter })
+const connectionString = process.env.DATABASE_URL
+if (!connectionString) throw new Error('DATABASE_URL が設定されていない')
+
+export const prisma = new PrismaClient({ adapter: new PrismaNeon({ connectionString }) })
 ```
 
 - `PrismaClient` は `@prisma/client` ではなく、生成したフォルダから import する
 - マイグレーションは `npx prisma migrate dev --name <名前>` の後、`npx prisma generate` を流す（`migrate dev` は Client を生成しない）
+- clone した直後は `npm run generate` を流す。`generated/` はコミットしないので、流すまで型検査が通らない
 - `prisma init` を使うと、AI向けのスキル（`.claude/skills/` など）を勝手に作る。不要なら消す
 - Neon の公式の手順は `@prisma/adapter-neon` だけを案内している。ずっと動く Node のサーバー（Fly.io）で `@prisma/adapter-pg` のほうが合うかは確かめていない。問題が出たら比べる
 
