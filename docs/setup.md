@@ -176,4 +176,5 @@ export const prisma = new PrismaClient({ adapter: new PrismaNeon({ connectionStr
 - 実際のデータのバックアップ（設計 3.3節）は、Docker Desktop を起動して `npm run backup` を流す
   - `data/backup/` に `.dump` ファイルができる（コミットしない）。環境変数 `BACKUP_DIR` で保存先を変えられる
   - できたファイルを Google Drive に上げる
+  - データをまとめて直した後は、`npm run check:data` も流す。DBは読み取るだけで、控えと比べて新しく出た問題と件数の増減を出す。確認が済んだら `-- --save` で今の結果を控えにする。行の番号の一覧は `-- --list <検査の名前>` で出す
   - 戻すときは `pg_restore --clean --if-exists --no-owner --no-acl` を使う。今あるデータを置き換えるので、先に別のDBで試す
