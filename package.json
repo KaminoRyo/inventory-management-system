@@ -9,26 +9,30 @@
   },
   "scripts": {
     "generate": "prisma generate",
+    "start": "vite build && node --env-file-if-exists=.env --import tsx src/server/main.ts",
     "dev:server": "node --watch --env-file-if-exists=.env --import tsx src/server/main.ts",
     "dev:web": "vite",
     "build": "vite build",
     "backup": "node scripts/backup.mjs",
     "import": "tsx scripts/import-spreadsheet/main.ts",
+    "import:wishes": "tsx scripts/import-wishes/main.ts",
     "test": "node scripts/run-vitest.mjs",
+    "test:db": "node scripts/test-db.mjs",
     "typecheck": "tsc && tsc -p src/web",
-    "check:structure": "kaachan src/server",
+    "check:structure": "node scripts/check-structure.mjs",
     "check:data": "tsx scripts/check-data/main.ts"
   },
   "dependencies": {
     "@hono/node-server": "^2.2.0",
     "@neon/config": "^1.19.0",
     "@neon/env": "^2.2.0",
-    "@prisma/adapter-neon": "^7.10.1",
+    "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "dotenv": "^18.0.10",
     "hono": "^5.0.6",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^22.20.8",
