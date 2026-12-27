@@ -2,9 +2,8 @@ import { useEffect, useSyncExternalStore } from 'react'
 import type { OrderErrorCode } from '../../server/domains/order/errors'
 import type { SkuErrorCode } from '../../server/domains/sku/errors'
 import type { UnitErrorCode } from '../../server/domains/unit/errors'
-import type { WishErrorCode } from '../../server/domains/wish/errors'
 
-type ErrorCode = SkuErrorCode | OrderErrorCode | UnitErrorCode | WishErrorCode
+type ErrorCode = SkuErrorCode | OrderErrorCode | UnitErrorCode
 
 const MESSAGES: Record<ErrorCode, string> = {
   SKU_NOT_FOUND: '品目が見つかりません',
@@ -18,9 +17,12 @@ const MESSAGES: Record<ErrorCode, string> = {
   UNIT_NOT_HELD: '手元に無い個体か、仮の行が含まれています',
   UNIT_SOLD_BEFORE_PURCHASE: '販売の日時が、購入の日時より前です',
   UNIT_RATIO_EXCEEDS_REMAINDER: '比率の合計が、未検品の残りの比率を超えています',
-  UNIT_ORDER_NOT_PURCHASE: '販売の取引には、個体を足せません',
-  WISH_NOT_FOUND: '気になる商品が見つかりません',
-  WISH_URL_DUPLICATED: '同じURLが、もう登録されています',
+  UNIT_ORDER_NOT_PURCHASE: '購入の取引ではありません',
+  UNIT_ORDER_NOT_SALE: '販売の取引ではありません',
+  UNIT_IN_USE: '売った個体か、ばらした個体が含まれています。先に、その販売かばらしを取り消してください',
+  UNIT_NOT_SPLIT: 'この個体は、ばらされていません',
+  UNIT_NOT_IN_PURCHASE: '購入の取引に付いていない個体は、消せません',
+  UNIT_LAST_IN_PURCHASE: '購入に残る個体がこれだけなので、購入の方を取り消してください',
 }
 
 type Problem = { status?: number; code?: string; errors?: { path: string; message: string }[] }
@@ -99,8 +101,15 @@ export const useApi = <T>(path: string): { data?: T; error?: string } => {
   return (entry ?? {}) as { data?: T; error?: string }
 }
 
-export const send = async <T>(method: 'POST' | 'PATCH', path: string, body: unknown): Promise<T> => {
+/** next: 書き込みの後に開く画面。消した物の画面を読み直さないよう、読み直しの前に移る */
+export const send = async <T>(
+  method: 'POST' | 'PATCH' | 'DELETE',
+  path: string,
+  body: unknown,
+  next?: string,
+): Promise<T> => {
   const result = await request<T>(method, path, body)
+  if (next !== undefined) window.location.hash = next
   // 開いている画面の分だけ読み直し、残りは次に開いたときに読む
   const open = window.location.hash
   for (const key of [...cache.keys()]) if (key.startsWith('/units/') && !open.includes(key)) cache.delete(key)

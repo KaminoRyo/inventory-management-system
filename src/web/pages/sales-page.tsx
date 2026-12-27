@@ -20,7 +20,7 @@ export const SalesPage = () => {
   return (
     <div className="page">
       <h2>売却益</h2>
-      <p className="muted">売却益 ＝ 売れた金額 − 手数料 − 売り手が負担した送料 − 原価。ヤフオクの送料は、買い手が別に払ったものとして引いていません。どれかが不明な販売は、売却益の合計に入れていません。</p>
+      <p className="muted">売却益 ＝ 売れた金額 − 手数料 − 売り手が負担した送料 − 原価。送料に「買い手」と付いた販売は、買い手が別に払ったので引いていません。どれかが不明な販売は、売却益の合計に入れていません。</p>
       <table className="compact">
         <thead>
           <tr>
@@ -73,6 +73,7 @@ export const SalesPage = () => {
               <td className="number">
                 {yen(s.shippingShare)}
                 {s.buyerPaysShipping && <small> 買い手</small>}
+                {s.buyerPaysShipping === null && <small> 負担者不明</small>}
               </td>
               <Money value={s.cost} />
               <Money value={s.profit} />

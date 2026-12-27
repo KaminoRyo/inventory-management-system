@@ -53,6 +53,10 @@ export const createUnits = async (
     })
   ).map((u) => u.id)
 
+export const deleteUnits = async (ownerId: number, ids: number[]): Promise<void> => {
+  await db().unit.deleteMany({ where: { ownerId, id: { in: ids } } })
+}
+
 export const updateUnit = async (ownerId: number, id: number, input: UpdateUnitInput): Promise<void> => {
   await db().unit.update({ where: { ownerId_id: { ownerId, id } }, data: omitUndefined(input) })
 }

@@ -42,7 +42,7 @@ export type UnitSale = {
   price: number | null
   fee: number | null
   shippingShare: number | null
-  buyerPaysShipping: boolean
+  buyerPaysShipping: boolean | null
   cost: number | null
   /** 売上 − 手数料 − 売り手が負担した送料 − 原価。どれかが不明なら空 */
   profit: number | null
@@ -66,7 +66,8 @@ export type UnitTrade = {
   price: number | null
   fee: number | null
   shippingShare: number | null
-  buyerPaysShipping: boolean
+  /** 空は「分からない」。購入でも空 */
+  buyerPaysShipping: boolean | null
   createdAt: string | null
   unitIds: number[]
 }
@@ -183,7 +184,8 @@ export const unitBuildSales = (ledger: UnitLedger): UnitSale[] => {
       cost = cost === null || part === null ? null : cost + part
     }
     const { price, fee, shippingShare, buyerPaysShipping } = o
-    const shipping = buyerPaysShipping ? 0 : shippingShare
+    // 負担者が分からなければ、送料が0のときだけ計算できる
+    const shipping = buyerPaysShipping ? 0 : buyerPaysShipping === false || shippingShare === 0 ? shippingShare : null
     const profit =
       price === null || fee === null || shipping === null || cost === null ? null : price - fee - shipping - cost
     sales.push({
@@ -222,13 +224,29 @@ export const unitCanBeSold = (unit: UnitListItem): boolean => unit.kind === 'nor
 
 export const unitCanBeSplit = (unit: UnitListItem): boolean => unit.kind === 'normal' && unit.state === 'held'
 
+/**
+ * 登録を取り消して消してよい個体か。売った個体とばらした個体は、
+ * その記録がこの個体を前提にしているので、先に販売・ばらしを取り消す
+ */
+export const unitCanBeRemoved = (unit: UnitListItem): boolean => unit.state === 'held'
+
 /** 販売が購入より前なら true。どちらかの日時が分からなければ判定しない */
 export const unitIsSoldBeforePurchase = (unit: UnitListItem, soldAt: string | null): boolean =>
   soldAt !== null && unit.purchasedAt !== null && Date.parse(soldAt) < Date.parse(unit.purchasedAt)
 
-/** 未検品の残りの比率から、足す個体の分を引く。足りなければ null。比率は小数6桁で丸めて誤差を消す */
+// 足し引きの誤差を消す。+ 0 は -0 を 0 に直す
+const tidy = (ratio: number) => Math.round(ratio * 1e6) / 1e6 + 0
+
+/** 未検品の残りの比率から、足す個体の分を引く。足りなければ null */
 export const unitTakeFromRemainder = (remainder: number, taken: number[]): number | null => {
-  const rest = Math.round((remainder - taken.reduce((a, b) => a + b, 0)) * 1e6) / 1e6
-  // -0 を 0 に直す
-  return rest < 0 ? null : rest + 0
+  const rest = tidy(remainder - taken.reduce((a, b) => a + b, 0))
+  return rest < 0 ? null : rest
 }
+
+/** 取り消した個体の比率を、未検品の残りに戻す */
+export const unitReturnToRemainder = (remainder: number, returned: number | null): number =>
+  tidy(remainder + (returned ?? 0))
+
+/** 取引の中の「未検品の残り」。比率が空の行は、足し引きできないので使わない */
+export const unitFindRemainder = (units: UnitListItem[]): UnitListItem | undefined =>
+  units.find((u) => u.kind === 'uninspected' && u.purchaseCostDistributionRatio !== null)

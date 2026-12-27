@@ -11,5 +11,8 @@ export const estimateFee = (dealMethod: string, price: number): number | null =>
   return null
 }
 
-/** 販売の送料を買い手が別に払うか。サーバー側の orderBuyerPaysShipping と同じ見分け方にする */
-export const buyerPaysShipping = (dealMethod: string): boolean => /オークション|ヤフオク/.test(dealMethod)
+/** 販売の送料を買い手が別に払うかの初期値。分からない取引方法は null にし、登録する人が選ぶ */
+export const estimateBuyerPaysShipping = (dealMethod: string): boolean | null => {
+  if (/オークション|ヤフオク/.test(dealMethod)) return true
+  return /メルカリ|ラクマ/.test(dealMethod) ? false : null
+}

@@ -2,10 +2,10 @@ import { useState } from 'react'
 import type { OrderList } from '../../server/domains/order/logic'
 import type { UnitListItem } from '../../server/domains/unit/logic'
 import { send, useApi } from '../lib/api'
-import { buyerPaysShipping, estimateFee } from '../lib/fee'
+import { estimateBuyerPaysShipping, estimateFee } from '../lib/fee'
 import { fromNumber, toText, yen } from '../lib/format'
 import { sharedShippingRatio } from '../lib/unit-filter'
-import { Form, Loading, TextField } from '../parts/common'
+import { Form, Loading, PayerField, TextField } from '../parts/common'
 import { EMPTY_TRADE, TradeFields, tradeToInput } from '../parts/trade-fields'
 import { UnitLinks } from './unit-detail'
 
@@ -18,8 +18,10 @@ const SellForm = ({ units }: { units: UnitListItem[] }) => {
   const price = fromNumber(trade.price)
   const fee = typedFee ?? toText(price === null || Number.isNaN(price) ? null : estimateFee(method, price))
   const sharedId = fromNumber(trade.sharedOrderId)
-  const byBuyer = buyerPaysShipping(method)
-  const shipping = byBuyer ? 0 : sharedId === null ? fromNumber(trade.shippingPrice) : null
+  // 手で選ぶまでは、取引方法から決めた値を出す
+  const [typedPayer, setTypedPayer] = useState<boolean | null>(null)
+  const byBuyer = typedPayer ?? estimateBuyerPaysShipping(method)
+  const shipping = byBuyer ? 0 : byBuyer === null || sharedId !== null ? null : fromNumber(trade.shippingPrice)
   const cost = units.reduce<number | null>((a, u) => (a === null || u.cost === null ? null : a + u.cost), 0)
   const feeValue = fromNumber(fee)
   const profit =
@@ -31,6 +33,7 @@ const SellForm = ({ units }: { units: UnitListItem[] }) => {
     const created = await send<{ orderId: number }>('POST', '/sales', {
       ...tradeToInput(trade),
       fee: feeValue,
+      buyerPaysShipping: byBuyer,
       shippingFeeDistributionRatio: sharedShippingRatio(data?.orders ?? [], sharedId),
       unitIds: units.map((u) => u.id),
     })
@@ -46,11 +49,7 @@ const SellForm = ({ units }: { units: UnitListItem[] }) => {
         note="ヤフオク・メルカリ・ラクマは料率から求めた値を入れています。実際に引かれた額と違えば直してください"
         numeric
       />
-      <p className="muted">
-        {byBuyer
-          ? 'この取引方法の送料は、買い手が別に払うものとして、売却益から引きません'
-          : '送料は売り手の負担として、売却益から引きます'}
-      </p>
+      <PayerField value={byBuyer} onChange={setTypedPayer} required />
       <dl>
         <dt>原価</dt>
         <dd>{yen(cost)}</dd>

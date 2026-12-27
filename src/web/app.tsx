@@ -5,14 +5,12 @@ import { SalesPage } from './pages/sales-page'
 import { SellPage } from './pages/sell-page'
 import { SkusPage } from './pages/skus-page'
 import { UnitsPage } from './pages/units-page'
-import { WishesPage } from './pages/wishes-page'
 
 const NAV = [
   ['units', '個体'],
   ['skus', '品目'],
   ['orders', '取引'],
   ['sales', '売却益'],
-  ['wishes', '気になる'],
 ] as const
 
 const subscribe = (l: () => void) => {
@@ -29,8 +27,6 @@ const Page = ({ name, arg }: { name: string; arg: string | undefined }) => {
       return <OrdersPage openId={toId(arg)} />
     case 'sales':
       return <SalesPage />
-    case 'wishes':
-      return <WishesPage openId={arg?.startsWith('new') ? 'new' : toId(arg)} query={arg?.split('?')[1] ?? ''} />
     case 'purchase':
       return <PurchasePage />
     case 'sell':

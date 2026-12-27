@@ -13,10 +13,14 @@ import {
 } from './logic'
 import type { UpdateOrderInput } from './parse'
 import {
+  countOrdersByShippingId,
   createDealMethod,
   createOrder,
   createOrderItems,
   createShipping,
+  deleteOrder,
+  deleteOrderItemsByUnitIds,
+  deleteShipping,
   findOrdersByIds,
   listDealMethods,
   listOrderItems,
@@ -60,6 +64,7 @@ export type NewOrder = {
   memo: string | null
   createdAt: string | null
   shippingPrice: number | null
+  buyerPaysShipping: boolean | null
   /** 同じ配送で届いた取引。指定すると新しい配送を作らず、その取引の配送を分け合う */
   sharedShippingOrderId: number | null
   shippingFeeDistributionRatio: number
@@ -85,6 +90,20 @@ export const registerOrder = async (ownerId: number, input: NewOrder): Promise<R
 
 export const linkOrderUnits = (ownerId: number, orderId: number, unitIds: number[]): Promise<void> =>
   createOrderItems(ownerId, orderId, unitIds)
+
+export const unlinkOrderUnits = (ownerId: number, unitIds: number[]): Promise<void> =>
+  deleteOrderItemsByUnitIds(ownerId, unitIds)
+
+/** 取引を消す。配送は、ほかに使う取引が無いときだけ消す。呼び出し側の withTransaction() の中で使う */
+export const removeOrder = async (ownerId: number, id: number): Promise<Result<null, OrderErrorCode>> => {
+  const order = (await findOrdersByIds(ownerId, [id])).get(id)
+  if (!order) return err('ORDER_NOT_FOUND')
+  await deleteOrder(ownerId, id)
+  if (order.shippingId !== null && (await countOrdersByShippingId(ownerId, order.shippingId)) === 0) {
+    await deleteShipping(ownerId, order.shippingId)
+  }
+  return ok(null)
+}
 
 export const updateOrderWorkflow = async (
   { ownerId }: Principal,

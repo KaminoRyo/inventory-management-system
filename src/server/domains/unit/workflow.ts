@@ -2,7 +2,7 @@ import { withTransaction } from '../../fw/prisma'
 import type { Principal } from '../../fw/principal'
 import { err, ok, type Result } from '../../fw/result'
 import type { OrderErrorCode } from '../order/errors'
-import { linkOrderUnits, loadOrders, registerOrder } from '../order/workflow'
+import { linkOrderUnits, loadOrders, registerOrder, removeOrder, unlinkOrderUnits } from '../order/workflow'
 import type { SkuErrorCode } from '../sku/errors'
 import { findSkusByIds, listCategories, listSkus } from '../sku/store'
 import type { UnitErrorCode } from './errors'
@@ -14,13 +14,16 @@ import {
   unitBuildDetail,
   unitBuildLedger,
   unitBuildSales,
+  unitCanBeRemoved,
   unitCanBeSold,
   unitCanBeSplit,
+  unitFindRemainder,
   unitIsSoldBeforePurchase,
+  unitReturnToRemainder,
   unitTakeFromRemainder,
 } from './logic'
 import type { NewUnitInput, RegisterPurchaseInput, RegisterSaleInput, UpdateUnitInput } from './parse'
-import { createUnits, getUnitWriteLock, listUnits, updateUnit } from './store'
+import { createUnits, deleteUnits, getUnitWriteLock, listUnits, updateUnit } from './store'
 
 type WriteErrorCode = UnitErrorCode | OrderErrorCode | SkuErrorCode
 
@@ -33,6 +36,9 @@ const loadLedger = async (ownerId: number): Promise<UnitLedger> => {
   ])
   return unitBuildLedger({ units, orders, skus, categories })
 }
+
+const pickUnits = (ledger: UnitLedger, ids: number[]): UnitListItem[] =>
+  ids.flatMap((id) => ledger.items.get(id) ?? [])
 
 export const listUnitsWorkflow = async ({
   ownerId,
@@ -98,7 +104,12 @@ export const registerPurchaseWorkflow = (
     const skus = await checkSkus(ownerId, units)
     if (!skus.ok) return skus
     // 購入には手数料が無い
-    const created = await registerOrder(ownerId, { ...order, isPurchase: true, fee: 0 })
+    const created = await registerOrder(ownerId, {
+      ...order,
+      isPurchase: true,
+      fee: 0,
+      buyerPaysShipping: null,
+    })
     if (!created.ok) return created
     const unitIds = await createUnits(ownerId, null, units)
     await linkOrderUnits(ownerId, created.value.id, unitIds)
@@ -119,9 +130,7 @@ export const addUnitsToPurchaseWorkflow = (
     if (!order.isPurchase) return err('UNIT_ORDER_NOT_PURCHASE')
     const skus = await checkSkus(ownerId, units)
     if (!skus.ok) return skus
-    const remainder = order.unitIds
-      .map((id) => ledger.items.get(id))
-      .find((u) => u?.kind === 'uninspected' && u.purchaseCostDistributionRatio !== null)
+    const remainder = unitFindRemainder(pickUnits(ledger, order.unitIds))
     if (remainder) {
       const rest = unitTakeFromRemainder(
         remainder.purchaseCostDistributionRatio ?? 0,
@@ -153,4 +162,78 @@ export const registerSaleWorkflow = (
     if (!created.ok) return created
     await linkOrderUnits(ownerId, created.value.id, unitIds)
     return ok({ orderId: created.value.id, unitIds })
+  })
+
+/** 販売を取り消す。個体は手元に戻る */
+export const cancelSaleWorkflow = (
+  { ownerId }: Principal,
+  orderId: number,
+): Promise<Result<null, WriteErrorCode>> =>
+  withTransaction(async () => {
+    await getUnitWriteLock(ownerId)
+    const order = (await loadLedger(ownerId)).orders.get(orderId)
+    if (!order) return err('ORDER_NOT_FOUND')
+    if (order.isPurchase) return err('UNIT_ORDER_NOT_SALE')
+    return removeOrder(ownerId, orderId)
+  })
+
+/** 購入を、個体ごと取り消す。1つでも売ったか、ばらした個体があれば拒む */
+export const cancelPurchaseWorkflow = (
+  { ownerId }: Principal,
+  orderId: number,
+): Promise<Result<null, WriteErrorCode>> =>
+  withTransaction(async () => {
+    await getUnitWriteLock(ownerId)
+    const ledger = await loadLedger(ownerId)
+    const order = ledger.orders.get(orderId)
+    if (!order) return err('ORDER_NOT_FOUND')
+    if (!order.isPurchase) return err('UNIT_ORDER_NOT_PURCHASE')
+    if (!pickUnits(ledger, order.unitIds).every(unitCanBeRemoved)) return err('UNIT_IN_USE')
+    const removed = await removeOrder(ownerId, orderId)
+    if (!removed.ok) return removed
+    await deleteUnits(ownerId, order.unitIds)
+    return ok(null)
+  })
+
+/** ばらしを取り消し、子を消して親を手元に戻す */
+export const cancelSplitWorkflow = (
+  { ownerId }: Principal,
+  id: number,
+): Promise<Result<UnitDetail, WriteErrorCode>> =>
+  withTransaction(async () => {
+    await getUnitWriteLock(ownerId)
+    const parent = await loadDetail(ownerId, id)
+    if (!parent.ok) return parent
+    const { children } = parent.value
+    if (children.length === 0) return err('UNIT_NOT_SPLIT')
+    if (!children.every(unitCanBeRemoved)) return err('UNIT_IN_USE')
+    await deleteUnits(ownerId, children.map((u) => u.id))
+    return loadDetail(ownerId, id)
+  })
+
+/** 購入から個体を1つ消す。未検品の残りがあれば、その比率に戻す */
+export const removeUnitWorkflow = (
+  { ownerId }: Principal,
+  id: number,
+): Promise<Result<null, WriteErrorCode>> =>
+  withTransaction(async () => {
+    await getUnitWriteLock(ownerId)
+    const detail = await loadDetail(ownerId, id)
+    if (!detail.ok) return detail
+    const { unit, purchase, siblings } = detail.value
+    if (!purchase || unit.parentUnitId !== null) return err('UNIT_NOT_IN_PURCHASE')
+    if (!unitCanBeRemoved(unit)) return err('UNIT_IN_USE')
+    if (siblings.length === 0) return err('UNIT_LAST_IN_PURCHASE')
+    const remainder = unitFindRemainder(siblings)
+    if (remainder) {
+      await updateUnit(ownerId, remainder.id, {
+        purchaseCostDistributionRatio: unitReturnToRemainder(
+          remainder.purchaseCostDistributionRatio ?? 0,
+          unit.purchaseCostDistributionRatio,
+        ),
+      })
+    }
+    await unlinkOrderUnits(ownerId, [id])
+    await deleteUnits(ownerId, [id])
+    return ok(null)
   })

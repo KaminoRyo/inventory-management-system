@@ -50,6 +50,7 @@ export const registerSaleSchema = z.strictObject({
   ...trade,
   price: yen,
   fee: yen.nullable(),
+  buyerPaysShipping: z.boolean(),
   createdAt: at,
   unitIds: z
     .array(id)

@@ -23,20 +23,6 @@ enum UnitKind {
   @@map("unit_kind")
 }
 
-/// 気になる商品の振り分け。空は「まだ振り分けていない」
-enum WishStatus {
-  /// 買う
-  buy
-  /// 保留
-  hold
-  /// 予約済み
-  reserved
-  /// 見送る
-  skip
-
-  @@map("wish_status")
-}
-
 model User {
   id   Int    @id @default(autoincrement())
   name String
@@ -48,7 +34,6 @@ model User {
   shippings   Shipping[]
   orders      Order[]
   orderItems  OrderItem[]
-  wishes      Wish[]
 
   @@map("users")
 }
@@ -84,7 +69,6 @@ model Sku {
   owner    User      @relation(fields: [ownerId], references: [id], onDelete: Restrict)
   category Category? @relation(fields: [ownerId, categoryId], references: [ownerId, id], onDelete: Restrict, onUpdate: Restrict)
   units    Unit[]
-  wishes   Wish[]
 
   @@unique([ownerId, id])
   @@index([ownerId, categoryId])
@@ -162,6 +146,8 @@ model Order {
   price                        Decimal?  @db.Decimal
   /// 実際に引かれた手数料（円）。購入は0
   fee                          Int?
+  /// 販売の送料を、買い手が代金とは別に払ったか。はいなら売却益から送料を引かない。購入では空
+  buyerPaysShipping            Boolean?  @map("buyer_pays_shipping")
   /// 送料の割り振りの比率。同じ配送の合計で割って使う
   shippingFeeDistributionRatio Decimal?  @map("shipping_fee_distribution_ratio") @db.Decimal
   /// 外部サイト側の注文番号。まとめ買いの分割で重複するので一意にしない
@@ -196,33 +182,4 @@ model OrderItem {
   @@index([ownerId, orderId])
   @@index([ownerId, unitId])
   @@map("order_items")
-}
-
-/// 気になる商品。まだ買っていない物の、商品ページや出品へのリンクと、予約した物
-model Wish {
-  id           Int         @id @default(autoincrement())
-  ownerId      Int         @map("owner_id")
-  skuId        Int?        @map("sku_id")
-  status       WishStatus?
-  title        String
-  maker        String?
-  /// 購入先
-  shop         String?
-  /// 広告の計測用の印を除いたURL。予約済みの表から取り込んだ行には無い
-  url          String?
-  /// 円
-  price        Int?
-  /// 発売予定の月（YYYY-MM）
-  releaseMonth String?     @map("release_month")
-  memo         String?
-  /// 気になるリストに入れた日時。ブックマークから取り込んだ行は、ブックマークした日時
-  addedAt      DateTime    @default(now()) @map("added_at") @db.Timestamptz(3)
-
-  owner User @relation(fields: [ownerId], references: [id], onDelete: Restrict)
-  sku   Sku? @relation(fields: [ownerId, skuId], references: [ownerId, id], onDelete: Restrict, onUpdate: Restrict)
-
-  @@unique([ownerId, id])
-  @@unique([ownerId, url])
-  @@index([ownerId, skuId])
-  @@map("wishes")
 }

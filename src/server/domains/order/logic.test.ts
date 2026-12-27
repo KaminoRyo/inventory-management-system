@@ -2,7 +2,6 @@ import { expect, test } from 'vitest'
 import {
   type Order,
   orderBuildList,
-  orderBuyerPaysShipping,
   orderDistribute,
   orderHasDealMethodNamed,
   orderShippingShares,
@@ -16,6 +15,7 @@ const order = (id: number, over: Partial<Order> = {}): Order => ({
   title: null,
   price: 1000,
   fee: 0,
+  buyerPaysShipping: null,
   shippingFeeDistributionRatio: 1,
   externalOrderNumber: null,
   memo: null,
@@ -61,13 +61,6 @@ test('取引に、取引方法・送料・個体を結び付ける', () => {
     dealMethods: [{ id: 5, name: '店A' }],
   })
   expect(row).toMatchObject({ dealMethod: '店A', shippingPrice: 800, shippingShare: 800, unitIds: [11, 12] })
-})
-
-test('ヤフオクの販売だけ、送料を買い手の負担とみなす', () => {
-  expect(orderBuyerPaysShipping(false, 'Yahoo!オークション')).toBe(true)
-  expect(orderBuyerPaysShipping(true, 'Yahoo!オークション')).toBe(false)
-  expect(orderBuyerPaysShipping(false, 'メルカリ')).toBe(false)
-  expect(orderBuyerPaysShipping(false, null)).toBe(false)
 })
 
 test('空白だけが違う取引方法の名前を、重複とみなす', () => {

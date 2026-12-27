@@ -66,7 +66,7 @@ data/
 - Slime Architecture の AI向けの規則（Lv7）を CLAUDE.md に入れる
   - `npx kaachan export:rules` は使わない。Lv を指定できず、どのLvとも判定されない今の構成ではエラーになる。CLAUDE.md 全体の上書きもする
   - 代わりに、Kaachan と一緒に入る `node_modules/@u83ism/architecture-rules/rules/_content/lv7.md` を、CLAUDE.md の末尾に写す。規則の版を上げたら写し直す
-- 構造の検査は `npm run check:structure` で流す。先送りにした指摘は `scripts/check-structure.mjs` の一覧で除く（[判断を保留していること](issues.md) 3章）
+- 構造の検査は `npm run check:structure` で流す。先送りにした指摘は `scripts/check-structure.mjs` の一覧で除く（[判断を保留していること](issues.md) 2章）
 - CLAUDE.md に、次の2点を書き足す
   - 設計の正本は `docs/design.md`
   - テストは npm のスクリプト経由で流す（次の項目）
@@ -131,7 +131,7 @@ new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABAS
 - マイグレーションは `npx prisma migrate dev --name <名前>` の後、`npx prisma generate` を流す（`migrate dev` は Client を生成しない）
 - clone した直後は `npm run generate` を流す。`generated/` はコミットしないので、流すまで型検査が通らない
 - `prisma init` を使うと、AI向けのスキル（`.claude/skills/` など）を勝手に作る。不要なら消す
-- Neon の公式の手順が案内する `@prisma/adapter-neon` は使わない。普通の PostgreSQL につながらず、使い捨てのDBでテストできないため（[判断を保留していること](issues.md) 6章）
+- Neon の公式の手順が案内する `@prisma/adapter-neon` は使わない。普通の PostgreSQL につながらず、使い捨てのDBでテストできないため（[判断を保留していること](issues.md) 5章）
 - DBが要るテストは `npm run test:db` で流す。Docker で使い捨てのDBを起動し、終わったら消す。`.env` の接続先は使わない
 
 ## 4. Fly.io の準備（手作業を含む）

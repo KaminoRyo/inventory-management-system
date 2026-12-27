@@ -8,6 +8,7 @@ import { analyze, DEFAULT_DOMAIN_THRESHOLDS } from 'kaachan'
 const DEFERRED = [
   ['logic-size-warning', 'domains/order/logic.ts'],
   ['logic-size-warning', 'domains/unit/logic.ts'],
+  ['logic-size-hint', 'domains/unit/logic.ts'],
   ['workflow-size-hint', 'domains/unit/workflow.ts'],
 ]
 

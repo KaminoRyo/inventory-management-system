@@ -10,6 +10,7 @@ const select = {
   title: true,
   price: true,
   fee: true,
+  buyerPaysShipping: true,
   shippingFeeDistributionRatio: true,
   externalOrderNumber: true,
   memo: true,
@@ -59,6 +60,23 @@ export const listOrderItems = async (ownerId: number): Promise<OrderItem[]> =>
 
 export const createOrderItems = async (ownerId: number, orderId: number, unitIds: number[]): Promise<void> => {
   await db().orderItem.createMany({ data: unitIds.map((unitId) => ({ ownerId, orderId, unitId })) })
+}
+
+export const deleteOrderItemsByUnitIds = async (ownerId: number, unitIds: number[]): Promise<void> => {
+  await db().orderItem.deleteMany({ where: { ownerId, unitId: { in: unitIds } } })
+}
+
+/** 取引と、個体との対応を消す */
+export const deleteOrder = async (ownerId: number, id: number): Promise<void> => {
+  await db().orderItem.deleteMany({ where: { ownerId, orderId: id } })
+  await db().order.delete({ where: { ownerId_id: { ownerId, id } } })
+}
+
+export const countOrdersByShippingId = async (ownerId: number, shippingId: number): Promise<number> =>
+  db().order.count({ where: { ownerId, shippingId } })
+
+export const deleteShipping = async (ownerId: number, id: number): Promise<void> => {
+  await db().shipping.delete({ where: { ownerId_id: { ownerId, id } } })
 }
 
 export const listShippings = async (ownerId: number): Promise<Shipping[]> =>

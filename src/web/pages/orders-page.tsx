@@ -3,7 +3,7 @@ import type { OrderList, OrderListItem } from '../../server/domains/order/logic'
 import type { UnitListItem } from '../../server/domains/unit/logic'
 import { changedOnly, send, useApi } from '../lib/api'
 import { day, fromInputTime, fromNumber, fromText, searchKey, toInputTime, toText, yen } from '../lib/format'
-import { Form, Loading, MemoField, TextField, useVisible } from '../parts/common'
+import { Form, Loading, MemoField, PayerField, TextField, useVisible } from '../parts/common'
 import { DealMethodField } from '../parts/trade-fields'
 import { draftToInput, newDraft, UnitRows } from '../parts/unit-rows'
 import { UnitLinks } from './unit-detail'
@@ -16,6 +16,7 @@ const EditForm = ({ order, sharing }: { order: OrderListItem; sharing: number })
     price: toText(order.price),
     fee: toText(order.fee),
     shippingPrice: toText(order.shippingPrice),
+    buyerPaysShipping: order.buyerPaysShipping,
     externalOrderNumber: toText(order.externalOrderNumber),
     memo: toText(order.memo),
   })
@@ -28,6 +29,7 @@ const EditForm = ({ order, sharing }: { order: OrderListItem; sharing: number })
     price: fromNumber(x.price),
     fee: fromNumber(x.fee),
     shippingPrice: fromNumber(x.shippingPrice),
+    buyerPaysShipping: x.buyerPaysShipping,
     externalOrderNumber: fromText(x.externalOrderNumber),
     memo: fromText(x.memo),
   })
@@ -45,6 +47,12 @@ const EditForm = ({ order, sharing }: { order: OrderListItem; sharing: number })
         {!order.isPurchase && <TextField label="手数料" value={v.fee} onChange={set('fee')} numeric />}
         <TextField label="送料" value={v.shippingPrice} onChange={set('shippingPrice')} numeric />
       </div>
+      {!order.isPurchase && (
+        <PayerField
+          value={v.buyerPaysShipping}
+          onChange={(buyerPaysShipping) => setV((old) => ({ ...old, buyerPaysShipping }))}
+        />
+      )}
       {sharing > 1 && (
         <p className="warn">
           この送料は、同じ配送の取引{sharing}件で分け合っています（この取引の分は{yen(order.shippingShare)}
@@ -76,6 +84,54 @@ const AddUnits = ({ order, units }: { order: OrderListItem; units: UnitListItem[
   )
 }
 
+const CancelOrder = (props: { order: OrderListItem; units: UnitListItem[]; sharing: number }) => {
+  const { order, units, sharing } = props
+  const kind = order.isPurchase ? '購入' : '販売'
+  const used = order.isPurchase ? units.filter((u) => u.state !== 'held') : []
+  return (
+    <details>
+      <summary>この{kind}を取り消す</summary>
+      {used.length > 0 ? (
+        <>
+          <p className="warn">次の個体は、売ったか、ばらしています。先にそちらを取り消してください。</p>
+          <ul className="links">
+            {used.map((u) => (
+              <li key={u.id}>
+                <a href={u.saleOrderId === null ? `#/units/${u.id}` : `#/orders/${u.saleOrderId}`}>
+                  {u.id} {u.saleOrderId === null ? 'ばらした個体を開く' : `販売${u.saleOrderId}を開く`}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : (
+        <Form
+          danger
+          submit={`${kind}${order.id}を取り消す`}
+          onSubmit={() => send('DELETE', `/${order.isPurchase ? 'purchases' : 'sales'}/${order.id}`, {}, '#/orders')}
+        >
+          <p>次の物を消します。消した記録は残らないので、戻すにはバックアップが要ります。</p>
+          <ul>
+            <li>
+              {kind}の取引（{day(order.createdAt)}、{yen(order.price)}
+              {order.memo !== null && '、メモあり'}）
+            </li>
+            {order.isPurchase && <li>この購入の個体{units.length}件（状態やメモも消えます）</li>}
+            {sharing === 1 && <li>送料の記録（{yen(order.shippingPrice)}）</li>}
+          </ul>
+          <UnitLinks units={units} />
+          {!order.isPurchase && <p>個体は消さず、「手元にある」に戻します。</p>}
+          {sharing > 1 && (
+            <p className="warn">
+              送料は同じ配送の取引{sharing}件で分け合っているので残します。残りの取引の送料の取り分が増えます。
+            </p>
+          )}
+        </Form>
+      )}
+    </details>
+  )
+}
+
 const OrderPanel = ({ order, orders }: { order: OrderListItem; orders: OrderListItem[] }) => {
   const { data } = useApi<{ units: UnitListItem[] }>('/units')
   const ids = new Set(order.unitIds)
@@ -98,6 +154,7 @@ const OrderPanel = ({ order, orders }: { order: OrderListItem; orders: OrderList
           <AddUnits order={order} units={units} />
         </details>
       )}
+      {data && <CancelOrder order={order} units={units} sharing={sharing} />}
     </aside>
   )
 }

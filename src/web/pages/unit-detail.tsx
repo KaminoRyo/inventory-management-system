@@ -113,10 +113,58 @@ const SplitForm = ({ unit }: { unit: UnitListItem }) => {
       onSubmit={() => send('POST', `/units/${unit.id}/split`, { children: rows.map(draftToInput) })}
     >
       <p className="muted">
-        中身を別々の個体として登録し、この個体の原価を比率で割り振ります。一部だけ取り出すときは、残りの物も1個として登録してください。元に戻す機能はまだありません。
+        中身を別々の個体として登録し、この個体の原価を比率で割り振ります。一部だけ取り出すときは、残りの物も1個として登録してください。子を売ったり、さらにばらしたりするまでは、取り消せます。
       </p>
       <UnitRows rows={rows} onChange={setRows} min={2} total={unit.cost} />
     </Form>
+  )
+}
+
+const CancelSplit = ({ detail }: { detail: UnitDetail }) => {
+  const { unit, children } = detail
+  const used = children.filter((u) => u.state !== 'held')
+  return (
+    <details>
+      <summary>ばらしを取り消す</summary>
+      {used.length > 0 ? (
+        <>
+          <p className="warn">次の個体は、売ったか、さらにばらしています。先にそちらを取り消してください。</p>
+          <UnitLinks units={used} />
+        </>
+      ) : (
+        <Form
+          danger
+          submit={`${children.length}個の個体を消して、ばらす前に戻す`}
+          onSubmit={() => send('DELETE', `/units/${unit.id}/split`, {})}
+        >
+          <p>次の個体を、状態やメモごと消します。この個体は「手元にある」に戻ります。</p>
+          <UnitLinks units={children} />
+        </Form>
+      )}
+    </details>
+  )
+}
+
+const RemoveUnit = ({ detail }: { detail: UnitDetail }) => {
+  const { unit, purchase, siblings } = detail
+  if (!purchase || unit.parentUnitId !== null || unit.state !== 'held' || siblings.length === 0) return null
+  const remainder = siblings.some((u) => u.kind === 'uninspected' && u.purchaseCostDistributionRatio !== null)
+  return (
+    <details>
+      <summary>この個体を購入から消す</summary>
+      <Form
+        danger
+        submit={`個体${unit.id}を消す`}
+        onSubmit={() => send('DELETE', `/units/${unit.id}`, {}, `#/orders/${purchase.id}`)}
+      >
+        <p>間違えて足した個体を、状態やメモごと消します。購入の取引は残ります。</p>
+        <p className={remainder ? 'muted' : 'warn'}>
+          {remainder
+            ? '原価の比率は、未検品の残りに戻します。他の個体の原価は変わりません'
+            : 'この個体の原価の分だけ、同じ購入の他の個体の原価が上がります。売却済みの個体があれば、その売却益も変わります'}
+        </p>
+      </Form>
+    </details>
   )
 }
 
@@ -179,6 +227,8 @@ export const UnitDetailPanel = ({ id }: { id: number }) => {
               <SplitForm unit={unit} />
             </details>
           )}
+          {data.children.length > 0 && <CancelSplit detail={data} />}
+          <RemoveUnit detail={data} />
         </>
       )}
     </aside>

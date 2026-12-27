@@ -54,8 +54,32 @@ export const YesNoField = (props: {
   </Field>
 )
 
+/** 販売の送料をどちらが負担したか */
+export const PayerField = (props: {
+  value: boolean | null
+  onChange: (value: boolean | null) => void
+  required?: boolean
+}) => (
+  <Field label="送料の負担" note="買い手の負担なら、売却益から送料を引きません">
+    <select
+      value={props.value === null ? '' : String(props.value)}
+      required={props.required}
+      onChange={(e) => props.onChange(e.target.value === '' ? null : e.target.value === 'true')}
+    >
+      <option value="">{props.required ? '選んでください' : '不明'}</option>
+      <option value="true">買い手（代金とは別に払った）</option>
+      <option value="false">売り手（代金に含む）</option>
+    </select>
+  </Field>
+)
+
 /** 送信中は押せなくし、失敗したら理由を出す */
-export const Form = (props: { submit: string; onSubmit: () => Promise<unknown>; children: ReactNode }) => {
+export const Form = (props: {
+  submit: string
+  onSubmit: () => Promise<unknown>
+  children: ReactNode
+  danger?: boolean
+}) => {
   const [state, setState] = useState<{ busy: boolean; error?: string; done?: boolean }>({ busy: false })
   const submit = async (e: FormEvent) => {
     e.preventDefault()
@@ -72,10 +96,10 @@ export const Form = (props: { submit: string; onSubmit: () => Promise<unknown>; 
     <form onSubmit={submit} onChange={() => state.done && setState({ busy: false })}>
       {props.children}
       <div className="actions">
-        <button type="submit" className="primary" disabled={state.busy}>
-          {state.busy ? '保存しています…' : props.submit}
+        <button type="submit" className={props.danger ? 'danger' : 'primary'} disabled={state.busy}>
+          {state.busy ? (props.danger ? '取り消しています…' : '保存しています…') : props.submit}
         </button>
-        {state.done && <output>保存しました</output>}
+        {state.done && !props.danger && <output>保存しました</output>}
         {state.error && <p role="alert">{state.error}</p>}
       </div>
     </form>

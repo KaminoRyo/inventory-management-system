@@ -3,7 +3,6 @@ import { HTTPException } from 'hono/http-exception'
 import { orderRoutes } from '../domains/order/routes'
 import { skuRoutes } from '../domains/sku/routes'
 import { unitRoutes } from '../domains/unit/routes'
-import { wishRoutes } from '../domains/wish/routes'
 import { type AppEnv, problem } from '../fw/http'
 import { localOnly, principal } from './middleware'
 
@@ -13,7 +12,6 @@ const api = new Hono<AppEnv>()
   .route('/', skuRoutes)
   .route('/', orderRoutes)
   .route('/', unitRoutes)
-  .route('/', wishRoutes)
 
 export const app = new Hono().use(localOnly).route('/api', api)
 

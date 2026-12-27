@@ -6,9 +6,12 @@ import {
   unitBuildDetail,
   unitBuildLedger,
   unitBuildSales,
+  unitCanBeRemoved,
   unitCanBeSold,
   unitCanBeSplit,
+  unitFindRemainder,
   unitIsSoldBeforePurchase,
+  unitReturnToRemainder,
   unitTakeFromRemainder,
 } from './logic'
 
@@ -149,6 +152,33 @@ test('売った個体と仮の行は売れない。ばらした親は売れる�
   )
   expect([1, 2, 3, 4].map((id) => unitCanBeSold(item(l, id)))).toEqual([false, false, true, true])
   expect([1, 2, 3, 4].map((id) => unitCanBeSplit(item(l, id)))).toEqual([false, false, false, true])
+})
+
+test('送料の負担者が分からない販売は、送料が0のときだけ売却益を出す', () => {
+  const l = ledger(
+    [unit(1), unit(2)],
+    [
+      trade(10, true, [1, 2]),
+      trade(20, false, [1], { shippingShare: 100, buyerPaysShipping: null }),
+      trade(21, false, [2], { shippingShare: 0, buyerPaysShipping: null }),
+    ],
+  )
+  expect(unitBuildSales(l).map((s) => s.profit)).toEqual([null, 500])
+})
+
+test('売った個体・ばらした個体・売った親の子は、消してよい個体にしない', () => {
+  const l = ledger(
+    [unit(1), unit(2), unit(3, { parentUnitId: 2 }), unit(4), unit(5, { parentUnitId: 4 }), unit(6, { kind: 'uninspected' })],
+    [trade(20, false, [1]), trade(21, false, [4])],
+  )
+  expect([1, 2, 3, 4, 5, 6].map((id) => unitCanBeRemoved(item(l, id)))).toEqual([false, false, true, false, false, true])
+})
+
+test('消した個体の比率を未検品の残りに戻す', () => {
+  expect(unitReturnToRemainder(0.1, 0.2)).toBe(0.3)
+  expect(unitReturnToRemainder(0.1, null)).toBe(0.1)
+  const l = ledger([unit(1), unit(2, { kind: 'uninspected', purchaseCostDistributionRatio: null }), unit(3, { kind: 'uninspected' })], [])
+  expect(unitFindRemainder([...l.items.values()])?.id).toBe(3)
 })
 
 test('購入より前の販売を見分け、日時が分からなければ判定しない', () => {

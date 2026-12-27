@@ -1,22 +1,19 @@
 import type { OrderErrorCode } from './domains/order/errors'
 import type { SkuErrorCode } from './domains/sku/errors'
 import type { UnitErrorCode } from './domains/unit/errors'
-import type { WishErrorCode } from './domains/wish/errors'
 
-export type DomainErrorCode = SkuErrorCode | OrderErrorCode | UnitErrorCode | WishErrorCode
+export type DomainErrorCode = SkuErrorCode | OrderErrorCode | UnitErrorCode
 
 export default {
   domains: {
     sku: [],
     order: [],
     unit: ['sku', 'order'],
-    wish: ['sku'],
   },
   tables: {
     sku: ['sku', 'category'],
     order: ['order', 'orderItem', 'shipping', 'dealMethod'],
     unit: ['unit'],
-    wish: ['wish'],
   },
   errors: {
     SKU_NOT_FOUND: 404,
@@ -31,7 +28,10 @@ export default {
     UNIT_SOLD_BEFORE_PURCHASE: 422,
     UNIT_RATIO_EXCEEDS_REMAINDER: 422,
     UNIT_ORDER_NOT_PURCHASE: 422,
-    WISH_NOT_FOUND: 404,
-    WISH_URL_DUPLICATED: 409,
+    UNIT_ORDER_NOT_SALE: 422,
+    UNIT_IN_USE: 409,
+    UNIT_NOT_SPLIT: 409,
+    UNIT_NOT_IN_PURCHASE: 422,
+    UNIT_LAST_IN_PURCHASE: 422,
   } satisfies Record<DomainErrorCode, number>,
 }

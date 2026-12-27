@@ -15,7 +15,6 @@
     "build": "vite build",
     "backup": "node scripts/backup.mjs",
     "import": "tsx scripts/import-spreadsheet/main.ts",
-    "import:wishes": "tsx scripts/import-wishes/main.ts",
     "test": "node scripts/run-vitest.mjs",
     "test:db": "node scripts/test-db.mjs",
     "typecheck": "tsc && tsc -p src/web",

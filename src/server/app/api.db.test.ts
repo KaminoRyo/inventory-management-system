@@ -36,6 +36,7 @@ const sale = (unitIds: number[], over: object = {}) => ({
   sharedShippingOrderId: null,
   price: 3000,
   fee: 300,
+  buyerPaysShipping: false,
   createdAt: '2024-06-01T12:00:00+09:00',
   unitIds,
   ...over,
@@ -168,18 +169,77 @@ test('別の人の行は、見えず、使えず、変えられない', async ()
   expect((await call('POST', '/purchases', purchase({ units }))).body.code).toBe('SKU_NOT_FOUND')
 })
 
-test('気になる商品は、計測用の印だけが違うURLを重複とみなす', async () => {
-  const first = await call('POST', '/wishes', { title: '商品A', url: 'https://example.com/a?id=1&utm_source=x' })
-  expect(first).toMatchObject({ status: 201, body: { url: 'https://example.com/a?id=1', status: null } })
-  expect((await call('POST', '/wishes', { title: '商品A', url: 'https://example.com/a?id=1' })).body.code).toBe(
-    'WISH_URL_DUPLICATED',
-  )
-  const { id } = first.body
-  expect((await call('PATCH', `/wishes/${id}`, { status: 'hold', url: 'https://example.com/a?id=1' })).body).toMatchObject(
-    { status: 'hold', title: '商品A' },
-  )
-  expect((await call('PATCH', `/wishes/${id}`, { skuId: othersSku })).body.code).toBe('SKU_NOT_FOUND')
-  expect((await call('POST', '/wishes', { title: '危険', url: 'javascript:alert(1)' })).status).toBe(400)
-  await call('POST', '/wishes', { title: 'URLなし1' })
-  expect((await call('POST', '/wishes', { title: 'URLなし2' })).status).toBe(201)
+const counts = async () => [
+  await db().shipping.count(),
+  await db().order.count(),
+  await db().orderItem.count(),
+  await db().unit.count(),
+]
+
+test('販売を取り消すと、個体が手元に戻り、また売れる', async () => {
+  const { unitIds, orderId } = (await call('POST', '/purchases', purchase())).body
+  const before = await counts()
+  const sold = (await call('POST', '/sales', sale(unitIds))).body.orderId
+  expect((await call('DELETE', `/purchases/${orderId}`, {})).body.code).toBe('UNIT_IN_USE')
+  expect((await call('DELETE', `/sales/${orderId}`, {})).body.code).toBe('UNIT_ORDER_NOT_SALE')
+  expect((await call('DELETE', `/sales/${sold}`, {})).status).toBe(200)
+  expect(await counts()).toEqual(before)
+  expect((await call('GET', `/units/${unitIds[0]}`)).body.unit).toMatchObject({ state: 'held', cost: 1200 })
+  expect((await call('POST', '/sales', sale(unitIds))).status).toBe(201)
+})
+
+test('購入を取り消すと個体も消え、分け合っていた配送だけが残る', async () => {
+  const before = await counts()
+  const first = (await call('POST', '/purchases', purchase())).body
+  const second = (await call('POST', '/purchases', purchase({ sharedShippingOrderId: first.orderId }))).body
+  expect((await call('DELETE', `/purchases/${first.orderId}`, {})).status).toBe(200)
+  expect((await call('GET', `/units/${first.unitIds[0]}`)).status).toBe(404)
+  expect((await call('GET', `/units/${second.unitIds[0]}`)).body.unit.cost).toBe(1200)
+  expect((await call('DELETE', `/purchases/${second.orderId}`, {})).status).toBe(200)
+  expect(await counts()).toEqual(before)
+})
+
+test('ばらしは、子を売ると取り消せず、販売を取り消せば取り消せる', async () => {
+  const { unitIds, orderId } = (await call('POST', '/purchases', purchase())).body
+  const [id] = unitIds
+  expect((await call('DELETE', `/units/${id}/split`, {})).body.code).toBe('UNIT_NOT_SPLIT')
+  const before = await counts()
+  const children = [{ purchaseCostDistributionRatio: 1 }, { purchaseCostDistributionRatio: 1 }]
+  const child = (await call('POST', `/units/${id}/split`, { children })).body.children[0].id
+  const sold = (await call('POST', '/sales', sale([child]))).body.orderId
+  expect((await call('DELETE', `/units/${id}/split`, {})).body.code).toBe('UNIT_IN_USE')
+  expect((await call('DELETE', `/purchases/${orderId}`, {})).body.code).toBe('UNIT_IN_USE')
+  expect((await call('DELETE', `/units/${child}`, {})).body.code).toBe('UNIT_NOT_IN_PURCHASE')
+  await call('DELETE', `/sales/${sold}`, {})
+  expect((await call('DELETE', `/units/${id}/split`, {})).body).toMatchObject({ unit: { state: 'held' }, children: [] })
+  expect(await counts()).toEqual(before)
+})
+
+test('足した個体を消すと、比率が未検品の残りに戻る。最後の1つは消せない', async () => {
+  const units = [{ purchaseCostDistributionRatio: 0.5 }, { purchaseCostDistributionRatio: 0.5, kind: 'uninspected' }]
+  const { orderId, unitIds } = (await call('POST', '/purchases', purchase({ units }))).body
+  const added = (await call('POST', `/purchases/${orderId}/units`, { units: [{ purchaseCostDistributionRatio: 0.2 }] })).body
+  const ratio = async () =>
+    (await call('GET', `/units/${unitIds[1]}`)).body.unit.purchaseCostDistributionRatio
+  expect(await ratio()).toBe(0.3)
+  expect((await call('DELETE', `/units/${added.unitIds[0]}`, {})).status).toBe(200)
+  expect(await ratio()).toBe(0.5)
+  expect((await call('DELETE', `/units/${unitIds[0]}`, {})).status).toBe(200)
+  expect(await ratio()).toBe(1)
+  expect((await call('DELETE', `/units/${unitIds[1]}`, {})).body.code).toBe('UNIT_LAST_IN_PURCHASE')
+})
+
+test('送料の負担者で売却益が変わり、別の人の取引は取り消せない', async () => {
+  const { unitIds } = (await call('POST', '/purchases', purchase())).body
+  const { orderId } = (await call('POST', '/sales', sale(unitIds, { buyerPaysShipping: true }))).body
+  const profit = async () => (await call('GET', '/sales')).body.sales.find((s: any) => s.orderId === orderId).profit
+  expect(await profit()).toBe(1500)
+  await call('PATCH', `/orders/${orderId}`, { buyerPaysShipping: false })
+  expect(await profit()).toBe(1200)
+  await call('PATCH', `/orders/${orderId}`, { buyerPaysShipping: null })
+  expect(await profit()).toBeNull()
+  const others = await db().unit.findUniqueOrThrow({ where: { id: othersUnit } })
+  const theirs = await db().order.create({ data: { ownerId: others.ownerId, isPurchase: false } })
+  expect((await call('DELETE', `/sales/${theirs.id}`, {})).body.code).toBe('ORDER_NOT_FOUND')
+  expect((await call('DELETE', `/units/${othersUnit}`, {})).status).toBe(404)
 })

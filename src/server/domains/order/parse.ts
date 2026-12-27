@@ -14,6 +14,7 @@ export const updateOrderSchema = z
     memo: text.nullable(),
     createdAt: z.iso.datetime({ offset: true }).nullable(),
     shippingPrice: yen.nullable(),
+    buyerPaysShipping: z.boolean().nullable(),
     shippingFeeDistributionRatio: z.number().min(0).max(1_000_000),
   })
   .partial()

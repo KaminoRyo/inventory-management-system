@@ -9,11 +9,15 @@ import {
 } from './parse'
 import {
   addUnitsToPurchaseWorkflow,
+  cancelPurchaseWorkflow,
+  cancelSaleWorkflow,
+  cancelSplitWorkflow,
   getUnitWorkflow,
   listSalesWorkflow,
   listUnitsWorkflow,
   registerPurchaseWorkflow,
   registerSaleWorkflow,
+  removeUnitWorkflow,
   splitUnitWorkflow,
   updateUnitWorkflow,
 } from './workflow'
@@ -28,6 +32,11 @@ export const unitRoutes = new Hono<AppEnv>()
     const { children } = await readBody(c, splitUnitSchema)
     return json(c, await splitUnitWorkflow(c.var.principal, readId(c), children), 201)
   })
+  // 登録の取り消し。消してよい条件は workflow.ts
+  .delete('/units/:id/split', async (c) => json(c, await cancelSplitWorkflow(c.var.principal, readId(c))))
+  .delete('/units/:id', async (c) => json(c, await removeUnitWorkflow(c.var.principal, readId(c))))
+  .delete('/purchases/:id', async (c) => json(c, await cancelPurchaseWorkflow(c.var.principal, readId(c))))
+  .delete('/sales/:id', async (c) => json(c, await cancelSaleWorkflow(c.var.principal, readId(c))))
   .get('/sales', async (c) => json(c, await listSalesWorkflow(c.var.principal)))
   .post('/sales', async (c) =>
     json(c, await registerSaleWorkflow(c.var.principal, await readBody(c, registerSaleSchema)), 201),
