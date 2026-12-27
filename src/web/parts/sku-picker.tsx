@@ -12,7 +12,7 @@ export const SkuPicker = (props: { value: number | null; onChange: (id: number |
     const words = query.split(/\s+/).map(searchKey).filter(Boolean)
     if (words.length === 0) return []
     return (data?.skus ?? []).filter((s) => {
-      const text = searchKey(`${s.name}\n${s.maker ?? ''}`)
+      const text = searchKey(`${s.name}\n${s.maker ?? ''}\n${s.jan ?? ''}`)
       return words.every((w) => text.includes(w))
     })
   }, [data, query])
@@ -37,7 +37,7 @@ export const SkuPicker = (props: { value: number | null; onChange: (id: number |
         <input
           type="search"
           value={query}
-          placeholder="名前・メーカーで探す（空のままでもよい）"
+          placeholder="名前・メーカー・JANで探す（空のままでもよい）"
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()}
         />

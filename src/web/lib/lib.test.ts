@@ -1,4 +1,6 @@
 import { expect, test } from 'vitest'
+import { shopSearches } from './shops'
+import { findSimilarSkus } from './similar-skus'
 import type { UnitListItem } from '../../server/domains/unit/logic'
 import { estimateFee } from './fee'
 import { day, fromInputTime, fromNumber, toInputTime, yen } from './format'
@@ -90,4 +92,28 @@ test('販売を日本時間の年でまとめ、売却益が不明な販売を�
     { period: '2024', count: 2, price: 200, profit: 10, unknown: 1 },
     { period: '2023', count: 1, price: 100, profit: -5, unknown: 0 },
   ])
+})
+
+const sku = (id: number, name: string, maker: string | null, jan: string | null) => ({
+  id, name, maker, jan, categoryId: null, width: null, depth: null, height: null, weight: null,
+})
+
+test('同じJAN、同じメーカーと名前、同じ名前の順に、似た品目を出す', () => {
+  const skus = [sku(1, '品目 A', 'メーカーB', null), sku(2, '品目A', 'メーカーA', null), sku(3, '別', null, '4901234567894')]
+  const find = (over: object) =>
+    findSimilarSkus(skus, { id: null, name: '', maker: '', jan: '', ...over }).map((x) => [x.sku.id, x.reason])
+  expect(find({ name: '品目a', maker: 'メーカーA', jan: '490-1234-567894' })).toEqual([
+    [3, 'jan'], [2, 'makerAndName'], [1, 'name'],
+  ])
+  expect(find({ id: 2, name: '品目A', maker: 'メーカーA' })).toEqual([[1, 'name']])
+  expect(find({ name: '別', jan: '4569951116179' })).toEqual([])
+  expect(find({})).toEqual([])
+})
+
+test('店はJANで、個人の出品は記号と縮尺を除いた名前で探す', () => {
+  const urls = (jan: string | null) =>
+    Object.fromEntries(shopSearches({ name: '品目☆A（赤） 1/3.5', jan }).map((s) => [s.name, decodeURIComponent(s.url)]))
+  expect(urls('4901234567894')['楽天市場']).toBe('https://search.rakuten.co.jp/search/mall/4901234567894/')
+  expect(urls('4901234567894')['メルカリ']).toBe('https://jp.mercari.com/search?keyword=品目 A 赤')
+  expect(urls(null)['楽天市場']).toBe('https://search.rakuten.co.jp/search/mall/品目 A 赤/')
 })

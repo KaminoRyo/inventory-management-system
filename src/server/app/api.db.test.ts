@@ -158,6 +158,14 @@ test('品目を登録・変更でき、分類の重複を拒む', async () => {
   })
 })
 
+test('JANの区切りをならして保存し、検査用の数字が合わなければ拒む', async () => {
+  const sku = await call('POST', '/skus', { name: '品目J', jan: '４９０-１２３４-５６７８９４' })
+  expect(sku).toMatchObject({ status: 201, body: { jan: '4901234567894' } })
+  const wrong = await call('PATCH', `/skus/${sku.body.id}`, { jan: '4901234567895' })
+  expect(wrong).toMatchObject({ status: 400, body: { errors: [{ path: 'jan' }] } })
+  expect((await call('PATCH', `/skus/${sku.body.id}`, { jan: null })).body.jan).toBeNull()
+})
+
 test('別の人の行は、見えず、使えず、変えられない', async () => {
   expect((await call('GET', '/units')).body.units.some((u: any) => u.id === othersUnit)).toBe(false)
   expect((await call('GET', '/skus')).body.skus.some((s: any) => s.id === othersSku)).toBe(false)

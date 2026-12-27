@@ -13,6 +13,16 @@ export type Sku = {
   weight: number | null
 }
 
+/** 全角の数字と、区切りのハイフン・空白をならす。数字以外が残れば、検査で落ちる */
+export const skuNormalizeJan = (text: string): string => text.normalize('NFKC').replace(/[\s\-‐‑–—ー]/g, '')
+
+/** 8桁か13桁で、末尾の検査用の数字が合うか。1桁の打ち間違いは必ず見つかる */
+export const skuHasValidJan = (jan: string): boolean => {
+  if (!/^(\d{8}|\d{13})$/.test(jan)) return false
+  const digits = [...jan].map(Number).reverse()
+  return digits.reduce((sum, d, i) => sum + d * (i % 2 === 0 ? 1 : 3), 0) % 10 === 0
+}
+
 export type SkuCatalog = { skus: Sku[]; categories: Category[] }
 
 /** 前後の空白と大文字小文字の違いだけの名前を、同じ分類とみなす */

@@ -79,6 +79,14 @@ test('余分な空白と、表記の揺れを見つける', () => {
   })
 })
 
+test('JANの誤りと、同じJANの品目を見つける', () => {
+  const sku = (id: number, jan: string | null) => ({ id, name: `品目${id}`, maker: 'メーカー', jan, category_id: 1 })
+  expect(found(data({ skus: [sku(1, '4901234567894'), sku(2, '4901234567895'), sku(3, null)] }))).toEqual({
+    '品目のJANの桁数か、検査用の数字が合わない': ['品目2'],
+  })
+  expect(found(data({ skus: [sku(1, '4901234567894'), sku(2, '4901234567894')] }))).toEqual({ 'JANが同じ品目': ['品目1・2'] })
+})
+
 test('控えと比べ、新しく出た問題と解消した件数だけを出す', () => {
   const before = toSnapshot([{ group: '空欄', name: '取引の金額', ids: ['取引1', '取引2'] }], '2024-01-01')
   expect(report([{ group: '空欄', name: '取引の金額', ids: ['取引2', '取引3'] }], before)).toEqual([

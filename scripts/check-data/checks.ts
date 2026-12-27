@@ -1,5 +1,7 @@
 // データの完全さの検査（設計 4.3節）。DB には触れず、読み込んだ行だけを見る
 
+import { skuHasValidJan } from '../../src/server/domains/sku/logic'
+
 export type OrderRow = {
   id: number; is_purchase: boolean; shipping_id: number | null; deal_method_id: number | null; title: string | null
   price: number | null; fee: number | null; shipping_fee_distribution_ratio: number | null
@@ -137,6 +139,7 @@ export const runChecks = (data: Data): Finding[] => {
     ]),
     finding('表記', '名前が同じ品目（メーカー・分類も同じ）', duplicated('品目', data.skus, (s) =>
       [normalize(s.name), normalize(s.maker ?? ''), s.category_id].join('/'))),
+    finding('表記', '品目のJANの桁数か、検査用の数字が合わない', pick('品目', data.skus, (s) => s.jan !== null && !skuHasValidJan(s.jan))),
     finding('表記', 'JANが同じ品目', duplicated('品目', data.skus.filter((s) => s.jan !== null), (s) => s.jan ?? '')),
     finding('表記', 'メーカー名の揺れ（空白・大小・記号の違い）', [...makers.values()].filter((m) => m.length > 1).map((m) => m.sort().join(' / '))),
 

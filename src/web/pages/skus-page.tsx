@@ -4,6 +4,7 @@ import type { UnitListItem } from '../../server/domains/unit/logic'
 import { useApi } from '../lib/api'
 import { searchKey } from '../lib/format'
 import { Loading, useVisible } from '../parts/common'
+import { ShopLinks } from '../parts/shop-links'
 import { SkuForm } from '../parts/sku-form'
 import { UnitLinks } from './unit-detail'
 
@@ -13,26 +14,32 @@ export const SkusPage = ({ openId }: { openId: number | 'new' | null }) => {
   const units = useApi<{ units: UnitListItem[] }>('/units').data?.units
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState('')
-  const [noMaker, setNoMaker] = useState(false)
+  const [empty, setEmpty] = useState('')
+  const [owned, setOwned] = useState('')
+  const counts = useMemo(() => {
+    const map = new Map<number, { held: number; all: number }>()
+    for (const u of units ?? []) {
+      if (u.skuId === null || u.kind !== 'normal') continue
+      const c = map.get(u.skuId) ?? { held: 0, all: 0 }
+      map.set(u.skuId, { held: c.held + (u.state === 'held' ? 1 : 0), all: c.all + 1 })
+    }
+    return map
+  }, [units])
   const rows = useMemo(() => {
     const words = query.split(/\s+/).map(searchKey).filter(Boolean)
     return (data?.skus ?? []).filter((s) => {
       if (category !== '' && String(s.categoryId ?? 'none') !== category) return false
-      if (noMaker && s.maker !== null) return false
+      if (empty === 'maker' && s.maker !== null) return false
+      if (empty === 'jan' && s.jan !== null) return false
+      const count = counts.get(s.id)
+      if (owned === 'held' && !count?.held) return false
+      if (owned === 'past' && (!count || count.held > 0)) return false
+      if (owned === 'never' && count) return false
       const text = searchKey(`${s.name}\n${s.maker ?? ''}\n${s.jan ?? ''}`)
       return words.every((w) => text.includes(w) || String(s.id) === w)
     })
-  }, [data, query, category, noMaker])
-  const held = useMemo(() => {
-    const counts = new Map<number, number>()
-    for (const u of units ?? []) {
-      if (u.skuId !== null && u.kind === 'normal' && u.state === 'held') {
-        counts.set(u.skuId, (counts.get(u.skuId) ?? 0) + 1)
-      }
-    }
-    return counts
-  }, [units])
-  const { visible, more } = useVisible(rows, `${category}/${noMaker}/${query}`)
+  }, [data, query, category, empty, owned, counts])
+  const { visible, more } = useVisible(rows, `${category}/${empty}/${owned}/${query}`)
   if (!data) return <Loading error={error} />
   const names = new Map(data.categories.map((c) => [c.id, c.name]))
   const open = data.skus.find((s) => s.id === openId)
@@ -56,10 +63,17 @@ export const SkusPage = ({ openId }: { openId: number | 'new' | null }) => {
             ))}
             <option value="none">分類が空</option>
           </select>
-          <label className="check">
-            <input type="checkbox" checked={noMaker} onChange={(e) => setNoMaker(e.target.checked)} />
-            メーカー不明だけ
-          </label>
+          <select aria-label="個体の有無" value={owned} disabled={!units} onChange={(e) => setOwned(e.target.value)}>
+            <option value="">個体: すべて</option>
+            <option value="held">手元にある</option>
+            <option value="past">前に持っていた</option>
+            <option value="never">個体の記録が無い</option>
+          </select>
+          <select aria-label="空の項目" value={empty} onChange={(e) => setEmpty(e.target.value)}>
+            <option value="">空の項目: 絞らない</option>
+            <option value="maker">メーカーが空</option>
+            <option value="jan">JANが空</option>
+          </select>
           <a className="button" href="#/skus/new">
             品目を登録
           </a>
@@ -68,8 +82,10 @@ export const SkusPage = ({ openId }: { openId: number | 'new' | null }) => {
         <table>
           <thead>
             <tr>
-              {['ID', '名前', 'メーカー', '分類', '手元の数'].map((h) => (
-                <th key={h}>{h}</th>
+              {['ID', '名前', 'メーカー', '分類', 'JAN', '手元の数'].map((h) => (
+                <th key={h} className={h === 'JAN' ? 'extra' : ''}>
+                  {h}
+                </th>
               ))}
             </tr>
           </thead>
@@ -82,7 +98,8 @@ export const SkusPage = ({ openId }: { openId: number | 'new' | null }) => {
                 </td>
                 <td>{s.maker ?? '―'}</td>
                 <td>{names.get(s.categoryId ?? 0) ?? '―'}</td>
-                <td className="number">{units ? (held.get(s.id) ?? 0) : '…'}</td>
+                <td className="extra">{s.jan ?? '―'}</td>
+                <td className="number">{units ? (counts.get(s.id)?.held ?? 0) : '…'}</td>
               </tr>
             ))}
           </tbody>
@@ -103,6 +120,7 @@ export const SkusPage = ({ openId }: { openId: number | 'new' | null }) => {
             <>
               <h2>品目 {open.id}</h2>
               <SkuForm key={open.id} sku={open} />
+              <ShopLinks sku={open} />
               <h3>この品目の個体</h3>
               <UnitLinks units={units?.filter((u) => u.skuId === open.id) ?? []} />
             </>

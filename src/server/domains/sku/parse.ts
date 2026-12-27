@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { skuHasValidJan, skuNormalizeJan } from './logic'
 
 const text = z.string().trim().min(1)
 const size = z.number().positive().max(100_000)
@@ -7,7 +8,11 @@ const fields = {
   name: text,
   categoryId: z.int().positive().nullable(),
   maker: text.nullable(),
-  jan: z.string().regex(/^(\d{8}|\d{13})$/, 'JANは8桁か13桁の数字').nullable(),
+  jan: z
+    .string()
+    .transform(skuNormalizeJan)
+    .refine(skuHasValidJan, '桁数か数字が違います（8桁か13桁。末尾は検査用の数字）')
+    .nullable(),
   width: size.nullable(),
   depth: size.nullable(),
   height: size.nullable(),

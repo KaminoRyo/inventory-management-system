@@ -1,8 +1,15 @@
 import { useState } from 'react'
 import type { Sku, SkuCatalog } from '../../server/domains/sku/logic'
 import { send, useApi } from '../lib/api'
-import { fromNumber, fromText, searchKey, toText } from '../lib/format'
+import { fromNumber, fromText, toText } from '../lib/format'
+import { findSimilarSkus } from '../lib/similar-skus'
 import { Field, Form, TextField } from './common'
+
+const SIMILAR = {
+  jan: '同じJANの品目があります。同じ物なら、そちらを使ってください:',
+  makerAndName: 'メーカーと名前が同じ品目があります:',
+  name: '名前だけが同じ品目があります:',
+}
 
 export const SkuForm = (props: { sku?: Sku; name?: string; onSaved?: (sku: Sku) => void }) => {
   const { data } = useApi<SkuCatalog>('/skus')
@@ -18,8 +25,7 @@ export const SkuForm = (props: { sku?: Sku; name?: string; onSaved?: (sku: Sku) 
     weight: toText(s?.weight ?? null),
   })
   const set = (key: keyof typeof v) => (value: string) => setV((old) => ({ ...old, [key]: value }))
-  const key = searchKey(v.name)
-  const same = key === '' ? undefined : data?.skus.find((x) => x.id !== s?.id && searchKey(x.name) === key)
+  const similar = findSimilarSkus(data?.skus ?? [], { id: s?.id ?? null, name: v.name, maker: v.maker, jan: v.jan })
 
   const submit = async () => {
     const body = {
@@ -49,7 +55,6 @@ export const SkuForm = (props: { sku?: Sku; name?: string; onSaved?: (sku: Sku) 
   return (
     <Form submit={s ? '品目を保存' : '品目を登録'} onSubmit={submit}>
       <TextField label="名前" value={v.name} onChange={set('name')} required />
-      {same && <p className="warn">同じ名前の品目があります（ID {same.id}、{same.maker ?? 'メーカー不明'}）</p>}
       <TextField label="メーカー" value={v.maker} onChange={set('maker')} />
       <div className="row">
         <Field label="分類">
@@ -66,7 +71,13 @@ export const SkuForm = (props: { sku?: Sku; name?: string; onSaved?: (sku: Sku) 
           分類を足す
         </button>
       </div>
-      <TextField label="JAN" value={v.jan} onChange={set('jan')} />
+      <TextField label="JAN" value={v.jan} onChange={set('jan')} note="箱のバーコードの数字。分からなければ空にする" />
+      {similar.map(({ sku, reason }) => (
+        <p key={sku.id} className={reason === 'name' ? 'muted' : 'warn'}>
+          {SIMILAR[reason]} <a href={`#/skus/${sku.id}`}>{sku.name}</a>（ID {sku.id}、{sku.maker ?? 'メーカー不明'}
+          {sku.jan ? `、JAN ${sku.jan}` : ''}）
+        </p>
+      ))}
       <div className="row">
         <TextField label="幅 cm" value={v.width} onChange={set('width')} numeric />
         <TextField label="奥行 cm" value={v.depth} onChange={set('depth')} numeric />
