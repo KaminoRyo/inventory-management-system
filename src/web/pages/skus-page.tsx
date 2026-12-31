@@ -1,17 +1,19 @@
 import { useMemo, useState } from 'react'
-import type { SkuCatalog } from '../../server/domains/sku/logic'
+import type { ProductPageList, SkuCatalog } from '../../server/domains/sku/logic'
 import type { UnitListItem } from '../../server/domains/unit/logic'
 import { useApi } from '../lib/api'
 import { searchKey } from '../lib/format'
 import { Loading, useVisible } from '../parts/common'
 import { ShopLinks } from '../parts/shop-links'
 import { SkuForm } from '../parts/sku-form'
+import { SkuPages } from '../parts/sku-pages'
 import { UnitLinks } from './unit-detail'
 
 /** openId: 開いている品目。new は新しい品目の登録 */
 export const SkusPage = ({ openId }: { openId: number | 'new' | null }) => {
   const { data, error } = useApi<SkuCatalog>('/skus')
   const units = useApi<{ units: UnitListItem[] }>('/units').data?.units
+  const pages = useApi<ProductPageList>('/product-pages').data?.pages
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState('')
   const [empty, setEmpty] = useState('')
@@ -25,12 +27,16 @@ export const SkusPage = ({ openId }: { openId: number | 'new' | null }) => {
     }
     return map
   }, [units])
+  const withPage = useMemo(() => new Set(pages?.map((p) => p.skuId)), [pages])
+  const withOfficial = useMemo(() => new Set(pages?.filter((p) => p.isOfficial).map((p) => p.skuId)), [pages])
   const rows = useMemo(() => {
     const words = query.split(/\s+/).map(searchKey).filter(Boolean)
     return (data?.skus ?? []).filter((s) => {
       if (category !== '' && String(s.categoryId ?? 'none') !== category) return false
       if (empty === 'maker' && s.maker !== null) return false
       if (empty === 'jan' && s.jan !== null) return false
+      if (empty === 'page' && withPage.has(s.id)) return false
+      if (empty === 'official' && withOfficial.has(s.id)) return false
       const count = counts.get(s.id)
       if (owned === 'held' && !count?.held) return false
       if (owned === 'past' && (!count || count.held > 0)) return false
@@ -38,7 +44,7 @@ export const SkusPage = ({ openId }: { openId: number | 'new' | null }) => {
       const text = searchKey(`${s.name}\n${s.maker ?? ''}\n${s.jan ?? ''}`)
       return words.every((w) => text.includes(w) || String(s.id) === w)
     })
-  }, [data, query, category, empty, owned, counts])
+  }, [data, query, category, empty, owned, counts, withPage, withOfficial])
   const { visible, more } = useVisible(rows, `${category}/${empty}/${owned}/${query}`)
   if (!data) return <Loading error={error} />
   const names = new Map(data.categories.map((c) => [c.id, c.name]))
@@ -73,6 +79,12 @@ export const SkusPage = ({ openId }: { openId: number | 'new' | null }) => {
             <option value="">空の項目: 絞らない</option>
             <option value="maker">メーカーが空</option>
             <option value="jan">JANが空</option>
+            <option value="page" disabled={!pages}>
+              ページが無い
+            </option>
+            <option value="official" disabled={!pages}>
+              公式のページが無い
+            </option>
           </select>
           <a className="button" href="#/skus/new">
             品目を登録
@@ -120,6 +132,7 @@ export const SkusPage = ({ openId }: { openId: number | 'new' | null }) => {
             <>
               <h2>品目 {open.id}</h2>
               <SkuForm key={open.id} sku={open} />
+              <SkuPages key={`pages-${open.id}`} skuId={open.id} />
               <ShopLinks sku={open} />
               <h3>この品目の個体</h3>
               <UnitLinks units={units?.filter((u) => u.skuId === open.id) ?? []} />

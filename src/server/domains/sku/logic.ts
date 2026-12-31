@@ -23,6 +23,33 @@ export const skuHasValidJan = (jan: string): boolean => {
   return digits.reduce((sum, d, i) => sum + d * (i % 2 === 0 ? 1 : 3), 0) % 10 === 0
 }
 
+/** isShop: 商品を売っているか。空は「分からない」 */
+export type Site = { id: number; name: string; host: string; isShop: boolean | null }
+/** isOfficial: その品目のメーカー自身のページか。空は「分からない」 */
+export type ProductPage = {
+  id: number
+  skuId: number
+  siteId: number
+  url: string
+  isOfficial: boolean | null
+  memo: string | null
+}
+export type ProductPageList = { sites: Site[]; pages: ProductPage[] }
+
+const TRACKING = /^(utm_.*|gclid|fbclid|yclid|srsltid|sc_[ei]|a8|ismodesmartphone)$/i
+
+/** 計測用の値とページ内の位置を除き、同じページを同じ URL にする。http・https 以外は null */
+export const skuNormalizePageUrl = (text: string): string | null => {
+  if (!URL.canParse(text.trim())) return null
+  const url = new URL(text.trim())
+  if (!['http:', 'https:'].includes(url.protocol) || url.username !== '' || url.password !== '') return null
+  for (const key of [...url.searchParams.keys()]) if (TRACKING.test(key)) url.searchParams.delete(key)
+  url.hash = ''
+  return url.href
+}
+
+export const skuSiteHostOf = (url: string): string => new URL(url).host.replace(/^www\./, '')
+
 export type SkuCatalog = { skus: Sku[]; categories: Category[] }
 
 /** 前後の空白と大文字小文字の違いだけの名前を、同じ分類とみなす */

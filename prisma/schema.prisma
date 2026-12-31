@@ -34,6 +34,8 @@ model User {
   shippings   Shipping[]
   orders      Order[]
   orderItems  OrderItem[]
+  sites       Site[]
+  pages       ProductPage[]
 
   @@map("users")
 }
@@ -69,11 +71,51 @@ model Sku {
   owner    User      @relation(fields: [ownerId], references: [id], onDelete: Restrict)
   category Category? @relation(fields: [ownerId, categoryId], references: [ownerId, id], onDelete: Restrict, onUpdate: Restrict)
   units    Unit[]
+  pages    ProductPage[]
 
   @@unique([ownerId, id])
   @@index([ownerId, categoryId])
   @@index([ownerId, jan])
   @@map("skus")
+}
+
+/// 商品のページを持つサイト
+model Site {
+  id      Int      @id @default(autoincrement())
+  ownerId Int      @map("owner_id")
+  name    String
+  /// URL のホスト名。先頭の www. は除く
+  host    String
+  /// 商品を売っているか。紹介だけのサイトは「いいえ」
+  isShop  Boolean? @map("is_shop")
+
+  owner User          @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  pages ProductPage[]
+
+  @@unique([ownerId, id])
+  @@unique([ownerId, host])
+  @@map("sites")
+}
+
+/// 品目1つについての、サイトのページ1つ。商品名やメーカーは持たず、品目だけが持つ
+model ProductPage {
+  id         Int      @id @default(autoincrement())
+  ownerId    Int      @map("owner_id")
+  skuId      Int      @map("sku_id")
+  siteId     Int      @map("site_id")
+  url        String
+  /// その品目のメーカー自身のページか。同じサイトでも、自社の商品と他社の商品で変わる
+  isOfficial Boolean? @map("is_official")
+  memo       String?
+
+  owner User @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  sku   Sku  @relation(fields: [ownerId, skuId], references: [ownerId, id], onDelete: Restrict, onUpdate: Restrict)
+  site  Site @relation(fields: [ownerId, siteId], references: [ownerId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  /// 1つのページに複数の品目が載ることがあるので、URL だけでは一意にしない
+  @@unique([ownerId, skuId, url])
+  @@index([ownerId, siteId])
+  @@map("product_pages")
 }
 
 /// 個体。手元に来た物理的な1個。親を持てば、親をばらして出てきた物

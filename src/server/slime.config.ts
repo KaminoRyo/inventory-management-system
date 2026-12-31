@@ -11,7 +11,7 @@ export default {
     unit: ['sku', 'order'],
   },
   tables: {
-    sku: ['sku', 'category'],
+    sku: ['sku', 'category', 'site', 'productPage'],
     order: ['order', 'orderItem', 'shipping', 'dealMethod'],
     unit: ['unit'],
   },
@@ -19,6 +19,9 @@ export default {
     SKU_NOT_FOUND: 404,
     SKU_CATEGORY_NOT_FOUND: 422,
     SKU_CATEGORY_DUPLICATED: 409,
+    SKU_SITE_NOT_FOUND: 404,
+    SKU_PAGE_NOT_FOUND: 404,
+    SKU_PAGE_DUPLICATED: 409,
     ORDER_NOT_FOUND: 404,
     ORDER_DEAL_METHOD_NOT_FOUND: 422,
     ORDER_DEAL_METHOD_DUPLICATED: 409,

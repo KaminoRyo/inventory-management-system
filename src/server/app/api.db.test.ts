@@ -166,6 +166,53 @@ test('JANの区切りをならして保存し、検査用の数字が合わな�
   expect((await call('PATCH', `/skus/${sku.body.id}`, { jan: null })).body.jan).toBeNull()
 })
 
+test('品目にページを足すと、サイトの行を作るか、あるものを使う', async () => {
+  const [a, b] = [
+    (await call('POST', '/skus', { name: '品目P1' })).body.id,
+    (await call('POST', '/skus', { name: '品目P2' })).body.id,
+  ]
+  const add = (sku: number, url: string, over: object = {}) => call('POST', `/skus/${sku}/pages`, { url, ...over })
+  const first = await add(a, 'https://www.shop.example/item/1?utm_source=x#top', { isOfficial: true })
+  expect(first).toMatchObject({ status: 201, body: { url: 'https://www.shop.example/item/1', isOfficial: true, memo: null } })
+  expect((await add(a, 'https://www.shop.example/item/1')).body.code).toBe('SKU_PAGE_DUPLICATED')
+  // 1つのページに2つの品目が載っていてもよい
+  const second = await add(b, 'https://shop.example/item/1')
+  expect(second.body.siteId).toBe(first.body.siteId)
+  expect((await add(a, 'javascript:alert(1)')).body.errors[0].path).toBe('url')
+  expect((await add(99999, 'https://shop.example/')).body.code).toBe('SKU_NOT_FOUND')
+
+  const site = await call('PATCH', `/sites/${first.body.siteId}`, { name: '店P', isShop: true })
+  expect(site.body).toMatchObject({ name: '店P', host: 'shop.example', isShop: true })
+  const patched = await call('PATCH', `/product-pages/${first.body.id}`, { memo: '控え' })
+  expect(patched.body).toMatchObject({ isOfficial: true, memo: '控え' })
+  // 何も変えずに保存しても、失敗しない
+  expect((await call('PATCH', `/product-pages/${first.body.id}`, {})).body).toEqual(patched.body)
+  expect((await call('PATCH', `/sites/${first.body.siteId}`, {})).body).toEqual(site.body)
+  expect((await call('DELETE', `/product-pages/${second.body.id}`, {})).status).toBe(200)
+  const list = (await call('GET', '/product-pages')).body
+  expect(list.sites).toHaveLength(1)
+  expect(list.pages.map((p: any) => p.id)).toEqual([first.body.id])
+})
+
+test('同じページを同時に足しても、1行だけになる', async () => {
+  const sku = (await call('POST', '/skus', { name: '品目P3' })).body.id
+  const url = 'https://race.example/1'
+  const results = await Promise.all([1, 2, 3].map(() => call('POST', `/skus/${sku}/pages`, { url })))
+  expect(results.map((r) => r.status).sort()).toEqual([201, 409, 409])
+})
+
+test('別の人のページとサイトは、見えず、変えられない', async () => {
+  const ownerId = (await db().sku.findUniqueOrThrow({ where: { id: othersSku } })).ownerId
+  const site = await db().site.create({ data: { ownerId, name: '別の店', host: 'others.example' } })
+  const page = await db().productPage.create({ data: { ownerId, skuId: othersSku, siteId: site.id, url: 'https://others.example/' } })
+  const list = (await call('GET', '/product-pages')).body
+  expect([...list.sites, ...list.pages].some((x: any) => JSON.stringify(x).includes('others.example'))).toBe(false)
+  expect((await call('PATCH', `/sites/${site.id}`, { name: 'x' })).body.code).toBe('SKU_SITE_NOT_FOUND')
+  expect((await call('PATCH', `/product-pages/${page.id}`, { memo: 'x' })).body.code).toBe('SKU_PAGE_NOT_FOUND')
+  expect((await call('DELETE', `/product-pages/${page.id}`, {})).body.code).toBe('SKU_PAGE_NOT_FOUND')
+  expect((await call('POST', `/skus/${othersSku}/pages`, { url: 'https://a.example/' })).body.code).toBe('SKU_NOT_FOUND')
+})
+
 test('別の人の行は、見えず、使えず、変えられない', async () => {
   expect((await call('GET', '/units')).body.units.some((u: any) => u.id === othersUnit)).toBe(false)
   expect((await call('GET', '/skus')).body.skus.some((s: any) => s.id === othersSku)).toBe(false)

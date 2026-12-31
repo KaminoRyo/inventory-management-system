@@ -74,6 +74,8 @@ dd { margin: 0; overflow-wrap: anywhere; }
 .picker li { padding: .15rem .4rem; }
 .picker button { width: 100%; border: 0; background: none; text-align: left; white-space: normal; }
 summary { margin-top: 1rem; cursor: pointer; }
+.links summary { margin-top: 0; color: var(--muted); font-size: .85rem; }
+.url { overflow-wrap: anywhere; }
 .shops { display: flex; flex-wrap: wrap; gap: .25rem 1rem; margin: 0; }
 
 /* 詳細を開いて幅が狭い間は、詳細にも出ている列を隠す */
