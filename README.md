@@ -34,6 +34,7 @@
 
 ## 資料
 
+- [今の状況と、続きの進め方](docs/status.md)
 - [設計](docs/design.md)
 - [実装環境の準備手順](docs/setup.md)
 - [判断を保留していること](docs/issues.md)
